@@ -1,0 +1,114 @@
+/* Sign-in gate + roles.
+   Roles live in Firestore  userRoles/<lowercase email>  { email, role: admin|editor|viewer, active, name }  (same collection as the old app).
+   The default admin (E.cfg.defaultAdmin) is built in and can never be locked out.
+   An admin or editor sees every worker. A viewer sees only the worker record whose Email equals their own login email. */
+(E => {
+  E.boots = []; /* functions run once after sign-in and data load: E.boots.push(async () => {...}) */
+  const gateEl = () => E.$('gate');
+  const LOGO = `<div class="gl"><div class="glogo">👞</div><h2>Lanka Shoe</h2><div class="muted">Salary Management</div></div>`;
+  const GSVG = '<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
+
+  E.gate = (state, msg) => {
+    const g = gateEl(); g.style.display = 'flex'; E.$('app').style.display = 'none';
+    const card = h => `<div class="gc">${LOGO}${h}</div>`;
+    if (state === 'loading') g.innerHTML = card(`<div class="gsp"></div><p class="muted" style="text-align:center">${E.esc(msg || 'Loading…')}</p>`);
+    else if (state === 'signin') g.innerHTML = card(`
+      ${msg ? `<div class="gerr">${E.esc(msg)}</div>` : ''}
+      <button class="btn p gbig" data-a="gGoogle">${GSVG}&nbsp; Continue with Google</button>
+      <div class="gdiv"><span>or with email</span></div>
+      <div class="f"><input id="g_e" type="email" placeholder="Email address" autocomplete="username"></div>
+      <div class="f"><input id="g_p" type="password" placeholder="Password" autocomplete="current-password"></div>
+      <button class="btn p gbig" data-a="gEmail" style="margin-top:2px">Sign in</button>
+      <p style="text-align:center;margin-top:14px"><a href="#" data-a="gReset" class="lnk">Forgot password?</a></p>`);
+    else if (state === 'denied') g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'This account has no access.')}</div><p class="muted" style="margin:10px 0 14px">Signed in as <b>${E.esc(E.auth.currentUser?.email || '')}</b>. Ask the administrator to add this email under Users &amp; Access.</p><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
+    else if (state === 'verify') g.innerHTML = card(`<div class="gerr" style="background:#fef3c7;color:#92400e">Please verify your email address first.</div><p class="muted" style="margin:10px 0 14px">We need to confirm <b>${E.esc(E.auth.currentUser?.email || '')}</b> belongs to you. Tap the button, open the email we send, click the link, then come back and tap “I have verified”.</p><button class="btn p" data-a="gSendVerify" style="width:100%;margin-bottom:8px">Send verification email</button><button class="btn" data-a="gRecheck" style="width:100%;margin-bottom:8px">I have verified</button><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
+    else g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'Something went wrong')}</div><button class="btn p" data-a="gRetry" style="width:100%;margin-top:12px">Try again</button>`);
+  };
+  const authErr = e => ({
+    'auth/popup-blocked': 'The pop-up was blocked. Allow pop-ups for this site and try again.', 'auth/popup-closed-by-user': 'The sign-in window was closed.',
+    'auth/unauthorized-domain': 'This web address is not authorised in Firebase (Authentication → Settings → Authorized domains).',
+    'auth/operation-not-allowed': 'This sign-in method is not enabled in Firebase.', 'auth/network-request-failed': 'No internet connection.',
+    'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'Wrong email or password.', 'auth/invalid-credential': 'Wrong email or password.',
+    'auth/invalid-email': 'That email address is not valid.', 'auth/too-many-requests': 'Too many attempts. Wait a few minutes or reset your password.', 'auth/user-disabled': 'This account has been disabled.'
+  }[e.code] || e.message);
+
+  E.A.gGoogle = async () => {
+    const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    try { await E.auth.signInWithPopup(p); }
+    catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { try { await E.auth.signInWithRedirect(p); return; } catch (e2) { e = e2; } } E.gate('signin', authErr(e)); }
+  };
+  E.A.gEmail = async () => {
+    const em = E.val('g_e'), pw = E.$('g_p').value;
+    if (!em || !pw) return E.toast('Enter email and password', 'error');
+    try { E.gate('loading', 'Signing in…'); await E.auth.signInWithEmailAndPassword(em, pw); } catch (e) { E.gate('signin', authErr(e)); }
+  };
+  E.A.gReset = async ev => {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const em = E.val('g_e') || prompt('Enter your email address:'); if (!em) return;
+    try { await E.auth.sendPasswordResetEmail(em); E.toast('Password reset email sent (check spam too)', 'success'); } catch (e) { E.toast(authErr(e), 'error'); }
+  };
+  E.A.gSendVerify = async () => { try { await E.auth.currentUser.sendEmailVerification(); E.toast('Verification email sent', 'success'); } catch (e) { E.toast(authErr(e), 'error'); } };
+  E.A.gRecheck = async () => { try { await E.auth.currentUser.reload(); await E.auth.currentUser.getIdToken(true); if (E.auth.currentUser.emailVerified) return resolveAccess(E.auth.currentUser); E.toast('Not verified yet', 'error'); } catch (e) { E.toast(authErr(e), 'error'); } };
+  E.A.gRetry = () => location.reload();
+  E.A.logout = async () => { E.stopData(); try { await E.auth.signOut(); } catch (e) { } location.hash = ''; location.reload(); };
+
+  let roleWatch = null, started = false;
+  async function resolveAccess(u) {
+    const email = (u.email || '').toLowerCase(), isDef = email === E.cfg.defaultAdmin.toLowerCase();
+    if (!u.emailVerified) return E.gate('verify');
+    E.gate('loading', 'Checking your access…');
+    let doc = null;
+    try { const s = await E.fs.collection(E.cfg.usersCol).doc(email).get(); if (s.exists) doc = s.data(); }
+    catch (e) { if (!isDef) return E.gate('error', E.explain(e)); }
+    if (!isDef && (!doc || doc.active === false || !['admin', 'editor', 'viewer'].includes(doc.role))) return E.gate('denied', doc && doc.active === false ? 'Your access has been suspended.' : 'This account has no access to the salary system.');
+    E.role = isDef ? 'admin' : doc.role;
+    E.me = { uid: u.uid, email: u.email, name: (doc && doc.name) || u.displayName || (u.email || '').split('@')[0], photo: u.photoURL || '' };
+    /* keep own profile fresh; the default admin gets a visible entry in the users list */
+    try { await E.fs.collection(E.cfg.usersCol).doc(email).set(isDef && !doc ? { email, role: 'admin', active: true, name: E.me.name, lastLoginAt: new Date().toISOString(), addedBy: 'system' } : { lastLoginAt: new Date().toISOString() }, { merge: true }); } catch (e) { /* not critical */ }
+    if (started) return;
+    started = true;
+    /* live watch: if an admin removes or suspends this person, they are signed out at once */
+    if (roleWatch) roleWatch();
+    roleWatch = E.fs.collection(E.cfg.usersCol).doc(email).onSnapshot(s => {
+      if (isDef) return;
+      const d = s.exists ? s.data() : null;
+      if (!d || d.active === false) { E.toast('Your access was removed', 'error'); setTimeout(() => E.A.logout(), 1200); }
+      else if (d.role !== E.role) { E.role = d.role; E.toast('Your role changed to ' + d.role + '. Reloading…'); setTimeout(() => location.reload(), 1200); }
+    }, () => { });
+    E.gate('loading', 'Loading salary data…');
+    try { await E.startData(); } catch (e) { return E.gate('error', E.explain(e)); }
+    for (const b of E.boots) { try { await b(); } catch (e) { console.error('boot', e); } }
+    gateEl().style.display = 'none'; E.$('app').style.display = '';
+    E.$('acctBtn').textContent = (E.me.name || '?').charAt(0).toUpperCase();
+    E.go();
+  }
+
+  E.boot = () => {
+    if (location.protocol === 'file:') return E.gate('error', 'Sign-in needs the system’s web address (your GitHub Pages link or localhost). Open it from there instead of double-clicking index.html.');
+    if (typeof firebase === 'undefined') return E.gate('error', 'Could not load Firebase. Check your internet connection and reload.');
+    E.gate('loading', 'Starting…');
+    try { E.fsInit(); } catch (e) { return E.gate('error', E.explain(e)); }
+    E.auth.onAuthStateChanged(u => { if (!u) { started = false; E.gate('signin'); return; } resolveAccess(u).catch(e => E.gate('error', E.explain(e))); });
+    E.auth.getRedirectResult().catch(e => E.gate('signin', authErr(e)));
+  };
+
+  /* account menu (top right) */
+  E.A.acctMenu = () => {
+    const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+    E.modal('My account', `
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px"><div class="av">${E.esc((E.me.name || '?').charAt(0).toUpperCase())}</div><div><b>${E.esc(E.me.name)}</b><div class="muted">${E.esc(E.me.email)}</div><div>${E.tag(E.role.toUpperCase(), E.role === 'admin' ? 'bad' : E.role === 'editor' ? 'ok' : 'gray')}</div></div></div>
+      <div class="f">Display name (shown in chat and the activity log)<input id="ac_n" value="${E.esc(E.me.name)}"></div>
+      <div class="bar"><button class="btn" data-a="theme">🌓 Dark / light</button>
+      ${perm === 'default' ? '<button class="btn" data-a="askNotify">🔔 Allow notifications</button>' : ''}
+      <button class="btn" data-a="pwReset">🔑 Send password reset email</button></div>
+      <p class="muted">Version ${E.cfg.version}. Your role is set by an administrator.</p>`,
+      `<button class="btn d" data-a="logout">Sign out</button><button class="btn p" data-a="saveName">Save name</button>`);
+  };
+  E.A.saveName = async () => {
+    const n = E.val('ac_n'); if (!n) return;
+    try { await E.fs.collection(E.cfg.usersCol).doc(E.me.email.toLowerCase()).set({ name: n }, { merge: true }); E.me.name = n; E.closeM(); E.toast('Saved', 'success'); } catch (e) { E.toast(E.explain(e), 'error'); }
+  };
+  E.A.pwReset = async () => { try { await E.auth.sendPasswordResetEmail(E.me.email); E.toast('Reset email sent', 'success'); } catch (e) { E.toast(authErr(e), 'error'); } };
+  E.A.askNotify = async () => { try { const p = await Notification.requestPermission(); E.toast(p === 'granted' ? 'Notifications on' : 'Notifications blocked', p === 'granted' ? 'success' : 'error'); } catch (e) { } E.closeM(); };
+  E.notify = (title, body) => { try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification(title, { body, icon: 'icons/icon-192.png' }); } catch (e) { } };
+})(window.ERP);
