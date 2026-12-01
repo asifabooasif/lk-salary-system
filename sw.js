@@ -1,5 +1,5 @@
 /* Offline shell: pages and libraries are cached; Firestore keeps its own offline copy of the data. Network first, cache as fallback. */
-const V = 'lk-salary-v2';
+const V = 'lk-salary-v3';
 const LOCAL = ['./', 'index.html', 'manifest.json', 'css/theme.css', 'css/mobile.css', 'css/fx.css', 'icons/icon.svg', 'js/core/config.js', 'js/core/utils.js', 'js/core/calc.js', 'js/core/store.js', 'js/core/security.js', 'js/core/auth.js', 'js/core/router.js',
   ...['dashboard', 'workers', 'attendance', 'ledger', 'payrun', 'slipdoc', 'payslip', 'slips', 'loans', 'ai', 'close', 'chat', 'reports', 'components', 'design', 'settings', 'messaging', 'users', 'timeline', 'datatools', 'guide'].map(n => 'js/modules/' + n + '.js'), 'js/modules/fx.js', 'js/modules/install.js', 'js/mobile.js', 'js/app.js'];
 const CDN = ['gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'cdn.emailjs.com'];

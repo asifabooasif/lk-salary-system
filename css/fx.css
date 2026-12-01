@@ -19,7 +19,7 @@
 /* page + cards */
 .ct>*{animation:fxUp .55s var(--ease) both}
 .ct>*:nth-child(2){animation-delay:.05s}.ct>*:nth-child(3){animation-delay:.1s}.ct>*:nth-child(4){animation-delay:.15s}.ct>*:nth-child(5){animation-delay:.2s}.ct>*:nth-child(n+6){animation-delay:.25s}
-.kp .k{animation:fxUp .6s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s,border-color .25s;position:relative;overflow:hidden}
+.kp .k{animation:fxUp .6s var(--ease) backwards;will-change:transform;transition:transform .25s var(--ease),box-shadow .25s,border-color .25s;position:relative;overflow:hidden}
 .kp .k:nth-child(2){animation-delay:.06s}.kp .k:nth-child(3){animation-delay:.12s}.kp .k:nth-child(4){animation-delay:.18s}.kp .k:nth-child(5){animation-delay:.24s}
 .kp .k:hover{transform:translateY(-4px);box-shadow:0 14px 30px -12px var(--glow);border-color:var(--ac)}
 .kp .k::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);transform:translateX(-120%);transition:transform .8s}
@@ -35,12 +35,17 @@ tbody tr{transition:background .15s}tbody tr:hover{background:var(--acs)}
 #mw.o{animation:fxFade .2s both;backdrop-filter:blur(6px)}#mw.o .m{animation:fxPop .35s var(--ease) both}
 .ts>*{animation:fxPop .35s var(--ease) both;backdrop-filter:blur(8px)}
 /* sign-in screen: living background */
-#gate{position:relative;overflow:hidden;background:radial-gradient(1200px 700px at 20% 10%,#1e3a8a 0%,#0b1633 55%,#050a18 100%)}
-#gate::before,#gate::after{content:"";position:absolute;width:55vmax;height:55vmax;border-radius:50%;filter:blur(70px);opacity:.45;pointer-events:none;animation:fxDrift 18s ease-in-out infinite}
+#gate{background:radial-gradient(1200px 700px at 20% 10%,#1e3a8a 0%,#0b1633 55%,#050a18 100%)}
+#gate::before,#gate::after{content:"";position:fixed;width:55vmax;height:55vmax;border-radius:50%;filter:blur(70px);opacity:.45;pointer-events:none;animation:fxDrift 18s ease-in-out infinite}
 #gate::before{background:radial-gradient(circle,#3b82f6,transparent 60%);left:-15vmax;top:-20vmax}
 #gate::after{background:radial-gradient(circle,#a855f7,transparent 60%);right:-18vmax;bottom:-22vmax;animation-delay:-8s}
 #gate>*{position:relative;z-index:2;animation:fxPop .7s var(--ease) both}
-#fx-net{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#gate>.gc{margin:auto}
+.gc::before{content:"";position:absolute;inset:-3px;z-index:-1;border-radius:23px;background:linear-gradient(135deg,#3b82f6,#a855f7,#06b6d4);filter:blur(16px);opacity:.55;animation:fxHue 8s linear infinite}
+.glogo{animation:fxFloat 4s ease-in-out infinite;box-shadow:0 10px 30px -8px rgba(59,130,246,.7)}
+.gc .btn.p{position:relative;overflow:hidden}.gc .btn.p::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-120%);animation:fxSweep 3.2s ease-in-out infinite}
+.gsp{box-shadow:0 0 24px rgba(59,130,246,.55)}
+#fx-net{position:fixed!important;inset:0;width:100%;height:100%;z-index:1!important;pointer-events:none;animation:none!important}
 /* ---------- AI agent ---------- */
 .ai-hero{position:relative;overflow:hidden;border-radius:18px;padding:26px;color:#fff;background:linear-gradient(120deg,#0b1633,#1e3a8a,#6d28d9,#0b1633);background-size:300% 300%;animation:fxShift 14s ease infinite,fxUp .6s var(--ease) both;display:flex;gap:26px;align-items:center;flex-wrap:wrap;margin-bottom:16px;box-shadow:0 24px 50px -24px rgba(79,70,229,.7)}
 .ai-hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 38px),repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 38px);mask-image:radial-gradient(circle at 70% 30%,#000,transparent 70%)}
@@ -85,3 +90,31 @@ tbody tr{transition:background .15s}tbody tr:hover{background:var(--acs)}
 @media (max-width:760px){.ai-hero{padding:18px}.ai-orb{width:64px;height:64px;flex-basis:64px;font-size:26px}.ai-ring{width:104px;height:104px;flex-basis:104px}.ai-b{max-width:94%}.pwa-pill{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
 @media print{.pwa-pill,.ai-tabs,.ai-in,.ai-chips,.btn{display:none!important}.ai-hero{color:#000;background:#fff;box-shadow:none;border:1px solid #999}.ai-hero::before,.ai-hero::after{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+
+/* ---------- more graphics ---------- */
+@keyframes fxHue{to{filter:blur(16px) hue-rotate(360deg)}}
+@keyframes fxSweep{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes fxAurora{0%{transform:translate3d(0,0,0) scale(1);opacity:.9}100%{transform:translate3d(-3%,2%,0) scale(1.12);opacity:1}}
+@keyframes fxBarW{from{width:0}}
+@keyframes fxSlide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes fxBar{0%{width:0;opacity:1}60%{width:78%}100%{width:100%;opacity:0}}
+@keyframes fxBlink{0%,100%{opacity:1}50%{opacity:.35}}
+.main{position:relative}.main::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(620px 420px at 88% -4%,rgba(99,102,241,.13),transparent 70%),radial-gradient(520px 380px at 8% 104%,rgba(6,182,212,.11),transparent 70%),radial-gradient(420px 320px at 60% 50%,rgba(168,85,247,.06),transparent 70%);animation:fxAurora 18s ease-in-out infinite alternate}
+.ct{position:relative;z-index:1}
+.top{backdrop-filter:blur(12px) saturate(1.4);background:color-mix(in srgb,var(--s) 80%,transparent)}
+.sb{box-shadow:inset -1px 0 0 rgba(255,255,255,.06),12px 0 40px -24px rgba(79,70,229,.6)}
+.nb .ni{animation:fxSlide .45s var(--ease) both}.nb .ni:nth-child(2){animation-delay:.04s}.nb .ni:nth-child(3){animation-delay:.08s}.nb .ni:nth-child(4){animation-delay:.12s}.nb .ni:nth-child(5){animation-delay:.16s}.nb .ni:nth-child(n+6){animation-delay:.2s}
+.prog i{animation:fxBarW 1.1s var(--ease) both}
+.ban{animation:fxSlide .45s var(--ease) both}
+.empty>div{animation:fxFloat 3.2s ease-in-out infinite;display:inline-block}
+.tag{transition:transform .2s}.tag:hover{transform:scale(1.08)}
+h2,h3{letter-spacing:.1px}
+#syn{animation:fxBlink 2.4s ease-in-out infinite}
+/* cursor spotlight on cards */
+.kp .k::before,.ai-card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(122,162,255,.22),transparent 60%)}
+.kp .k:hover::before,.ai-card:hover::before{opacity:1}
+/* page-load bar + confetti */
+#fx-bar{position:fixed;top:0;left:0;height:3px;width:0;z-index:2000;background:linear-gradient(90deg,#22d3ee,#6366f1,#a855f7);box-shadow:0 0 12px rgba(99,102,241,.8);pointer-events:none}#fx-bar.go{animation:fxBar .8s ease-out forwards}
+#fx-conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3000}
+/* worker assistant */
+.ai-hero .ai-ring+*{display:none}

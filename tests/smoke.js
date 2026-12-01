@@ -179,6 +179,13 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
   E.role = 'viewer'; E.me.email = 'k@x.lk';
   for (const id of ['dashboard', 'slips', 'ledger', 'loans']) { try { E.R[id].fn(id === 'ledger' ? 'w1' : ''); ok(true); } catch (e) { ok(false, 'viewer route ' + id + ': ' + e.message); } }
   ok(E.visibleWorkers().length === 1, 'viewer sees only own worker');
+  /* every worker gets their own AI assistant, scoped to their own data */
+  { const h = E.R.ai.fn(''); ok(/I am your AI assistant/.test(h) && !/Factory AI Agent/.test(h), 'worker sees My AI Assistant, not the factory agent');
+    ok(/What-if calculator/.test(h) && /Latest payslip/.test(h) && /loans &amp; advances/.test(h), 'worker assistant has its cards');
+    ok(/did not understand/.test(E.aiAnswerMine('zzzz qqqq')) && /owe|no active/.test(E.aiAnswerMine('what is my balance')), 'worker copilot answers about the worker only');
+    ok(/Estimated take-home/.test(E.aiAnswerMine('next month estimate')) && /help|Ask me/i.test(E.aiAnswerMine('help')), 'worker copilot: forecast + help');
+    const other = E.D.workers.find(w => (w.email || '').toLowerCase() !== 'k@x.lk'); if (other) ok(!E.R.ai.fn('').includes(other.name) && !E.aiAnswerMine('balance of ' + other.name).includes(other.name), 'worker assistant never shows another worker');
+    ok(/My AI Assistant/.test(E.R.dashboard.fn('')), 'viewer dashboard shows the assistant card'); }
 
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e.stack); process.exit(1); });

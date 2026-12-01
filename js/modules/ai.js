@@ -5,9 +5,9 @@
      Level 4  Autopilot  prepares work for you (draft slips) - always as DRAFTS, a person finalises
    Every figure is an estimate or a count taken from saved data; the screen says how it was worked out. */
 (E => {
-  E.nav('Overview', 'ai', '🤖', 'AI Agent', 'editor');
+  E.nav('Overview', 'ai', '🤖', 'AI Agent', 'viewer'); /* admins/editors get the factory agent, workers get their own private assistant */
   const C = () => E.calc, r2 = v => Math.round((Number(v) || 0) * 100) / 100;
-  const st = { tab: 'over', msgs: [{ w: 'bot', h: 'Hello, I am your payroll copilot. Ask me about balances, salaries, payroll cost or who still needs a slip. Tap a suggestion below to start.' }] };
+  const st = { tab: 'over', wm: [{ w: 'bot', h: 'Hi! I am your personal assistant. I can explain your salary, your loans and advances, and estimate your next pay. Tap a suggestion to start.' }], msgs: [{ w: 'bot', h: 'Hello, I am your payroll copilot. Ask me about balances, salaries, payroll cost or who still needs a slip. Tap a suggestion below to start.' }] };
   const act = () => (E.D.workers || []).filter(w => (w.status || 'Active') === 'Active');
   const paid = () => (E.D.salarySlips || []).filter(s => s.status === 'Paid');
   const base = w => (w.salary || 0) + (w.allowances || 0);
@@ -118,8 +118,9 @@
   }
   E.aiAnswer = answer;
   E.A.aiAsk = v => {
-    const q = (v && v.length > 1 ? v : E.val('ai_q')); if (!q) return; st.msgs.push({ w: 'me', h: E.esc(q) }, { w: 'bot', typing: true }); E.go(true);
-    setTimeout(() => { let h; try { h = answer(q); } catch (e) { h = 'Sorry, I could not work that out: ' + E.esc(e.message); } st.msgs = st.msgs.filter(m => !m.typing); st.msgs.push({ w: 'bot', h }); E.go(true); }, 550);
+    const q = (v && v.length > 1 ? v : E.val('ai_q')); if (!q) return; const me = !E.can('editor'), fn = me ? answerMine : answer;
+    st[me ? 'wm' : 'msgs'].push({ w: 'me', h: E.esc(q) }, { w: 'bot', typing: true }); E.go(true);
+    setTimeout(() => { let h; try { h = fn(q); } catch (e) { h = 'Sorry, I could not work that out: ' + E.esc(e.message); } const k = me ? 'wm' : 'msgs'; st[k] = st[k].filter(m => !m.typing); st[k].push({ w: 'bot', h }); E.go(true); }, 550);
   };
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ai_q') E.A.aiAsk(); });
 
@@ -134,10 +135,72 @@
     E.toast(`${ok} draft slip(s) prepared` + (bad.length ? `, ${bad.length} skipped (${bad[0]})` : ''), bad.length ? 'error' : 'success'); E.go(true);
   });
 
+
+  /* ================= EVERY WORKER: MY AI ASSISTANT (own data only) ================= */
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  function mine() {
+    const ws = E.visibleWorkers(), w = ws[0]; if (!w) return null;
+    const ids = new Set(ws.map(x => x.id)), cm = E.thisMonth();
+    const slips = paid().filter(s => ids.has(s.workerId)).sort((a, b) => b.month.localeCompare(a.month));
+    const ens = ['loan', 'advance'].flatMap(k => (E.D[k === 'loan' ? 'loans' : 'advances'] || []).filter(e => ids.has(e.workerId)).map(e => ({ k, e })));
+    const active = ens.filter(x => x.e.status === 'Active');
+    const due = active.reduce((s, x) => s + C().planDeduction(x.e, cm), 0), owed = active.reduce((s, x) => s + (x.e.remaining || 0), 0);
+    const b = base(w) || (slips[0] ? slips[0].gross : 0), burden = b > 0 ? due / b : 0;
+    const adv6 = (E.D.advances || []).filter(a => ids.has(a.workerId)).flatMap(a => (a.history && a.history.length ? a.history : [{ date: a.issueDate }])).filter(h => h.date && (Date.now() - new Date(h.date)) < 180 * 864e5).length;
+    const score = Math.round(clamp(100 - burden * 110 - adv6 * 6, 0, 100));
+    const l3 = slips.slice(0, 3), n = l3.length, ld = s => (s.loansDeducted || []).concat(s.advancesDeducted || []).reduce((a, x) => a + (x.amount || 0), 0);
+    const avgAdd = n ? l3.reduce((a, s) => a + (s.totalAdditions || 0), 0) / n : 0, avgDed = n ? l3.reduce((a, s) => a + (s.totalDeductions || 0) - ld(s), 0) / n : 0;
+    const target = slips.some(s => s.month === cm) ? E.addMonth(cm, 1) : cm;
+    const rec = active.reduce((s, x) => s + C().planDeduction(x.e, target), 0), est = Math.max(0, b + avgAdd - avgDed - rec);
+    return { w, slips, ens, active, due, owed, b, burden, score, est, target, n, avgAdd, avgDed, rec, adv6, cm };
+  }
+  const payoff = (e, cm) => { const ml = C().monthsLeft(e); if (!isFinite(ml) || ml <= 0) return '—'; return E.mlabel(E.addMonth(cm, (e.paidMonths || []).includes(cm) ? ml : ml - 1)); };
+  function answerMine(raw) {
+    const q = raw.toLowerCase(), m = mine(); if (!m) return 'I cannot find your worker record yet. Please ask your supervisor to check that your login email is on your profile.';
+    const mo = pickMonth(q), last = m.slips[0];
+    if (/\b(help|what can you)\b/.test(q)) return 'Ask me: <b>my balance</b>, <b>when will my loan finish</b>, <b>my last salary</b>, <b>next month estimate</b>, <b>why are deductions high</b>, or <b>how many advances</b>.';
+    if (/when|finish|end|payoff|clear|done/.test(q) && /loan|advance|owe|balance|finish|clear|payoff/.test(q)) return m.active.length ? 'Expected finish dates:' + tbl(m.active.map(x => [E.esc(x.e.type) + (x.k === 'loan' ? ' (loan)' : ' (advance)'), payoff(x.e, m.cm)])) + '<span class="muted">Based on today\'s balance and installment.</span>' : 'You have no active loans or advances 🎉';
+    if (/owe|balance|loan|advance|remaining|debt/.test(q)) return m.active.length ? `You owe <b>${E.fmt(m.owed)}</b> in total. This month's recovery: <b>${E.fmt(m.due)}</b>.` + tbl(m.active.map(x => [E.esc(x.e.type) + (x.k === 'loan' ? ' (loan)' : ' (advance)'), E.fmt(x.e.remaining) + ' · ' + E.fmt(x.e.installment) + '/mo'])) : 'You have no active loans or advances 🎉';
+    if (/next|forecast|expect|predict|estimate/.test(q)) return `Estimated take-home for <b>${E.mlabel(m.target)}</b>: <b>${E.fmt(m.est)}</b> (about ${E.fmt(m.est * .96)} – ${E.fmt(m.est * 1.04)}).` + tbl([['Basic + allowances', E.fmt(m.b)], ['Usual additions (overtime…)', '+' + E.fmt(m.avgAdd)], ['Usual deductions (EPF…)', '−' + E.fmt(m.avgDed)], ['Loan / advance recovery', '−' + E.fmt(m.rec)]]) + '<span class="muted">An estimate, your real slip decides.</span>';
+    if (/deduct|epf|etf|tax|cut|less|high/.test(q)) return last ? `Deductions on your ${E.mlabel(last.month)} slip total <b>${E.fmt(last.totalDeductions)}</b>:` + tbl((last.deductions || []).map(d => [E.esc(d.name), '−' + E.fmt(d.amount)])) : 'You have no paid slips yet.';
+    if (/how many.*advance|advances/.test(q)) return `You took <b>${m.adv6}</b> advance(s) in the last 6 months.` + (m.adv6 >= 3 ? ' That is quite frequent: try to plan ahead.' : '');
+    if (/salary|net|pay|paid|last|slip|earn|take.?home|month/.test(q) || mo) { const s = (mo && m.slips.find(x => x.month === mo)) || last; if (!s) return 'You have no paid slips yet.'; return `${E.mlabel(s.month)}: take-home <b>${E.fmt(s.net)}</b> (basic ${E.fmt(s.basic)}, additions +${E.fmt(s.totalAdditions)}, deductions −${E.fmt(s.totalDeductions)}). Slip ${E.esc(s.slipNo)}.`; }
+    return 'I did not understand that. Try <i>my balance</i>, <i>my last salary</i>, <i>when will my loan finish</i> or type <b>help</b>.';
+  }
+  E.aiAnswerMine = answerMine;
+  function sim() {
+    const m = mine(), o = E.$('sm_o'); if (!m || !o) return; const a = E.num('sm_a'), n = Math.max(1, Math.round(E.num('sm_n')) || 1);
+    if (!(a > 0)) { o.className = 'ban'; o.textContent = 'Type an amount to see what it would do to your monthly pay.'; return; }
+    const add = a / n, tot = m.due + add, share = m.b > 0 ? tot / m.b : 0, left = Math.max(0, m.b - tot);
+    o.className = 'ban ' + (share > .6 ? 'r' : share > .4 ? 'w' : 'g');
+    o.textContent = `${E.fmt(a)} over ${n} month(s) = ${E.fmt(add)} a month. Total monthly recovery would be ${E.fmt(tot)} (${Math.round(share * 100)}% of your basic + allowances), leaving about ${E.fmt(left)} before other deductions.` + (share > .4 ? ' That is a heavy share: consider more months.' : ' That looks comfortable.');
+  }
+  E.hooks.push(e => { const t = e.target; if (t && t.dataset && t.dataset.hook === 'sim') sim(); });
+  function workerView() {
+    const m = mine(); if (!m) return E.empty('Your worker record was not found. Ask your supervisor to add your login email to your profile.', '🔎');
+    const last = m.slips[0], first = String(m.w.name || '').split(/\s+/)[0] || 'there', tr = m.slips.slice(0, 6).reverse().map(s => ({ m: s.month, v: s.net || 0 }));
+    const lab = m.score >= 80 ? 'Excellent' : m.score >= 55 ? 'Fair' : 'Stretched';
+    const hero = `<div class="ai-hero"><div class="ai-orb">🤖</div><div style="flex:1;min-width:230px"><h2>Hi ${E.esc(first)}, I am your AI assistant</h2><p>I only see your own salary, loans and advances. Private: nothing is shared with anyone.</p><p style="margin-top:8px">${last ? `💵 Last take-home <b>${E.fmt(last.net)}</b> (${E.mlabel(last.month)})` : 'No paid slip yet'} · ${m.owed > 0 ? `🏦 You owe ${E.fmt(m.owed)}` : '🎉 No loans or advances'}</p></div>${ring(m.score)}</div><div class="muted" style="margin:-6px 0 14px">Money wellness: <b>${lab}</b>. Score = 100 − 110% of salary taken by repayments − 6 per advance in 6 months.</div>`;
+    const ins = []; if (m.burden > .4) ins.push(['warn', 'Repayments take ' + Math.round(m.burden * 100) + '% of your salary', 'Ask your supervisor about a longer repayment period.']); if (m.adv6 >= 3) ins.push(['warn', m.adv6 + ' advances in 6 months', 'Frequent advances shrink next month\'s pay.']);
+    if (m.slips.length >= 2) { const a = m.slips[0].net, b2 = m.slips[1].net; if (b2 > 0 && Math.abs(a - b2) / b2 > .15) ins.push(['info', 'Your pay changed ' + pct((a - b2) / b2) + ' vs last month', 'Overtime, no-pay days or repayments cause this.']); }
+    m.active.filter(x => C().monthsLeft(x.e) <= 2 && isFinite(C().monthsLeft(x.e))).forEach(x => ins.push(['ok', E.esc(x.e.type) + ' finishes soon', 'About ' + payoff(x.e, m.cm) + '.']));
+    if (!m.active.length) ins.push(['ok', 'You are debt-free with the factory 🎉', 'No loan or advance is being recovered.']); if (!ins.length) ins.push(['ok', 'All looks normal', 'No unusual changes found in your pay.']);
+    const grid = `<div class="ai-grid"><div class="ai-card"><h3>💵 Latest payslip</h3>${last ? `<div style="font-size:28px;font-weight:700">${E.fmt(last.net)}</div><div class="muted">${E.mlabel(last.month)} · slip ${E.esc(last.slipNo)}</div><div style="margin-top:10px">${[['Earnings', last.gross, 'linear-gradient(90deg,#22d3ee,#34d399)', last.gross], ['Deductions', last.totalDeductions, 'linear-gradient(90deg,#f59e0b,#ef4444)', last.gross], ['Take-home', last.net, 'linear-gradient(90deg,#6366f1,#a855f7)', last.gross]].map(r => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>${r[0]}</span><b>${E.fmt(r[1])}</b></div>${meter(r[3] ? r[1] / r[3] * 100 : 0, r[2])}</div>`).join('')}</div><a class="btn sm" href="#/slips">Open my slips →</a>` : E.empty('No paid slips yet')}</div>
+      <div class="ai-card"><h3>📈 My take-home, last months</h3>${tr.length ? bars(tr) : E.empty('No paid slips yet')}</div>
+      <div class="ai-card"><h3>🔮 Next pay estimate · ${E.mlabel(m.target)}</h3><div style="font-size:28px;font-weight:700">${E.fmt(m.est)}</div><div class="muted">About ${E.fmt(m.est * .96)} – ${E.fmt(m.est * 1.04)} · ${m.n ? 'from your last ' + m.n + ' slip(s)' : 'no history yet: basic only'}</div>${tbl([['Basic + allowances', E.fmt(m.b)], ['Usual additions', '+' + E.fmt(m.avgAdd)], ['Usual deductions', '−' + E.fmt(m.avgDed)], ['Loan / advance recovery', '−' + E.fmt(m.rec)]])}</div>
+      <div class="ai-card"><h3>🏦 My loans &amp; advances</h3>${m.active.length ? m.active.map(x => { const e = x.e, pc = e.amount ? Math.round((e.paid || 0) / e.amount * 100) : 0; return `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><b>${E.esc(e.type)} <span class="muted">(${x.k})</span></b><span>${E.fmt(e.remaining)} left</span></div>${meter(pc, 'linear-gradient(90deg,#22d3ee,#34d399)')}<div class="muted" style="font-size:11px">${pc}% repaid · ${E.fmt(e.installment)}/month · finishes about ${payoff(e, m.cm)}</div></div>`; }).join('') : E.empty('Nothing owed', '🎉')}</div>
+      <div class="ai-card"><h3>🧮 What-if calculator</h3><p class="muted" style="margin-bottom:8px">Thinking of an advance? See what it does to your monthly pay. This is only a calculator, not a request.</p><div class="g2"><div class="f">Amount<input id="sm_a" type="number" min="0" inputmode="decimal" data-hook="sim" placeholder="e.g. 20000"></div><div class="f">Repay over (months)<input id="sm_n" type="number" min="1" value="4" inputmode="numeric" data-hook="sim"></div></div><div id="sm_o" class="ban">Type an amount to see what it would do to your monthly pay.</div></div>
+      <div class="ai-card"><h3>💡 Insights for you</h3>${ins.map((f, i) => find({ sev: f[0], title: f[1], detail: f[2] }, i)).join('')}</div></div>`;
+    const chat = `<div class="ai-card" style="margin-top:14px;padding:0"><div class="ai-chat" style="border:0"><div class="ai-msgs" id="ai_msgs">${st.wm.map(x => x.typing ? '<div class="ai-b bot"><span class="ai-dots"><span></span><span></span><span></span></span></div>' : `<div class="ai-b ${x.w}">${x.h}</div>`).join('')}</div><div class="ai-chips">${['What is my balance?', 'When will my loan finish?', 'My last salary', 'Next month estimate', 'Why are my deductions high?'].map(x => `<button data-a="aiGo" data-id="${x}">${x}</button>`).join('')}</div><div class="ai-in"><input id="ai_q" placeholder="Ask about your salary, loans or advances…" autocomplete="off"><button class="btn p" data-a="aiAsk" data-id="">Send ➤</button></div></div></div>`;
+    E.post.push(() => { const x = E.$('ai_msgs'); if (x) x.scrollTop = x.scrollHeight; });
+    return hero + grid + chat;
+  }
+
   /* ================= SCREEN ================= */
   const TABS = [['over', '✨ Overview'], ['l1', '🛡 Watch', 'Level 1'], ['l2', '📊 Analyst', 'Level 2'], ['l3', '💬 Copilot', 'Level 3'], ['l4', '🚀 Autopilot', 'Level 4']];
   E.A.aiTab = t => { st.tab = t; E.go(); };
   E.route('ai', 'AI Agent', () => {
+    if (!E.can('editor')) return workerView();
     const W = watch(), tabs = `<div class="ai-tabs">${TABS.map(t => `<button class="${st.tab === t[0] ? 'on' : ''}" data-a="aiTab" data-id="${t[0]}">${t[1]}${t[2] ? `<small>${t[2]}</small>` : ''}</button>`).join('')}</div>`;
     const bad = W.list.filter(f => f.sev === 'bad').length, warn = W.list.filter(f => f.sev === 'warn').length;
     const hero = `<div class="ai-hero"><div class="ai-orb">🤖</div><div style="flex:1;min-width:230px"><h2>Factory AI Agent</h2><p>Watches every salary, loan and advance, forecasts your next payroll, answers questions and prepares work. Private: it runs inside your browser on your own data.</p><p style="margin-top:8px">${bad ? `🚨 ${bad} critical` : '✅ No critical issues'} · ⚠️ ${warn} warning(s) · ${act().length} active workers</p></div>${ring(W.score)}</div>`;
@@ -176,7 +239,7 @@
   const wrapDash = () => {
     const d = E.R.dashboard; if (!d || d.aiWrapped) return; const dash = d.fn; d.aiWrapped = true;
     d.fn = p => {
-      let extra = ''; if (E.can('editor')) { try { const W = watch(), top = W.list[0]; extra = `<div class="ai-mini" data-nav="ai">${ring(W.score, true)}<div class="t"><b>🤖 AI Agent · health ${W.score}/100</b><br><span>${E.esc(top.title)}</span></div><span>Open ➜</span></div>`; } catch (e) { extra = ''; } }
+      let extra = ''; if (!E.can('editor')) { try { const m = mine(); if (m) extra = `<div class="ai-mini" data-nav="ai">${ring(m.score, true)}<div class="t"><b>🤖 My AI Assistant · wellness ${m.score}/100</b><br><span>${m.slips[0] ? 'Last take-home ' + E.fmt(m.slips[0].net) : 'No paid slip yet'}${m.owed > 0 ? ' · you owe ' + E.fmt(m.owed) : ''}</span></div><span>Open ➜</span></div>`; } catch (e) { extra = ''; } } else { try { const W = watch(), top = W.list[0]; extra = `<div class="ai-mini" data-nav="ai">${ring(W.score, true)}<div class="t"><b>🤖 AI Agent · health ${W.score}/100</b><br><span>${E.esc(top.title)}</span></div><span>Open ➜</span></div>`; } catch (e) { extra = ''; } }
       return extra + dash(p);
     };
   };
