@@ -120,21 +120,44 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
   /* stored totals that disagree with the portions block editing until fixed */
   put('advances', 'A4', { workerId: 'w1', type: 'Salary advance', amount: 9999, installment: 1000, paid: 0, remaining: 9999, status: 'Active', startMonth: '2026-07', paidMonths: [], history: [{ id: 'r1', type: 'Salary advance', amountAdded: 2000, installmentAdded: 1000, startMonth: '2026-07' }] });
   ok(E.healthIssues().some(i => /portions add up/.test(i.msg)), 'health check reports total drift');
-  setIn({ h_t: 'Salary advance', h_a: 2500, h_i: 1000, h_s: '2026-07', h_d: '', h_r: '' }); await tryA(() => E.A.hSave('advance|A4|r1')); ok(E.D.advances.find(x => x.id === 'A4').amount === 9999 && /Fix totals/.test(last()), 'edit refused while totals disagree: ' + last());
-  await E.A.entFix('advance|A4'); let a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.amount === 2000 && a4.remaining === 2000, 'Fix totals follows the portions');
+  /* an old untouched portion with no month must not block editing another portion */
+  put('advances', 'A5', { workerId: 'w1', type: 'Salary advance + Salary advance', amount: 3000, installment: 2000, paid: 0, remaining: 3000, status: 'Active', startMonth: '2026-07', paidMonths: [], history: [{ id: 's1', type: 'Salary advance', amountAdded: 1000, installmentAdded: 1000 }, { id: 's2', type: 'Salary advance', amountAdded: 2000, installmentAdded: 1000, startMonth: '2026-08' }] });
+  setIn({ h_t: 'Salary advance', h_a: 2500, h_i: 1000, h_s: '2026-08', h_d: '', h_r: '' }); await E.A.hSave('advance|A5|s2'); let a5 = E.D.advances.find(x => x.id === 'A5'); ok(a5.amount === 3500 && a5.remaining === 3500, 'old portion without a month does not block: ' + last());
+  /* stored totals that disagree with the portions: editing still works and rebuilds from the portions */
+  await E.A.hSave('advance|A4|r1'); let a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.amount === 2500 && a4.remaining === 2500, 'edit rebuilds totals from the portions');
+  await E.A.entFix('advance|A4'); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.amount === 2500, 'Fix totals is harmless');
   /* cash repayment: add, edit, delete */
-  setIn({ r_m: 'cash', r_a: 600, r_d: '2026-08-01', r_n: 'cash' }); await E.A.repaySave('advance|A4'); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 600 && a4.remaining === 1400, 'cash repayment');
+  setIn({ r_m: 'cash', r_a: 600, r_d: '2026-08-01', r_n: 'cash' }); await E.A.repaySave('advance|A4'); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 600 && a4.remaining === 1900, 'cash repayment');
   const pid = a4.manualPayments[0].id;
-  setIn({ p_a: 800, p_d: '2026-08-01', p_n: 'fixed' }); await E.A.mpSave('advance|A4|' + pid); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 800 && a4.remaining === 1200, 'repayment edited');
-  setIn({ p_a: 2500 }); await tryA(() => E.A.mpSave('advance|A4|' + pid)); ok(E.D.advances.find(x => x.id === 'A4').paid === 800 && /repayment amount|already recovered|total/.test(last()), 'repayment above the total refused: ' + last());
+  setIn({ p_a: 800, p_d: '2026-08-01', p_n: 'fixed' }); await E.A.mpSave('advance|A4|' + pid); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 800 && a4.remaining === 1700, 'repayment edited');
+  setIn({ p_a: 2600 }); await tryA(() => E.A.mpSave('advance|A4|' + pid)); ok(E.D.advances.find(x => x.id === 'A4').paid === 800 && /repayment amount|already recovered|total/.test(last()), 'repayment above the total refused: ' + last());
   await E.A.entDel('advance|A4'); ok(!!E.D.advances.find(x => x.id === 'A4') && /repayments/.test(last()), 'entry with repayments cannot be deleted: ' + last());
-  await E.A.mpDel('advance|A4|' + pid); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 0 && a4.remaining === 2000 && !(a4.manualPayments || []).length, 'repayment deleted, balance restored');
+  await E.A.mpDel('advance|A4|' + pid); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 0 && a4.remaining === 2500 && !(a4.manualPayments || []).length, 'repayment deleted, balance restored');
   await E.A.entDel('advance|A4'); ok(!E.D.advances.find(x => x.id === 'A4'), 'unused entry deleted');
   await E.A.entDel('advance|A1'); ok(!!E.D.advances.find(x => x.id === 'A1') && /#SL-2601-0001|slip/.test(last()), 'entry used on a slip cannot be deleted');
   /* manage screen renders for every shape */
   ['A1', 'A2', 'A3'].forEach(id => { try { E.A.entHist('advance|' + id); ok(true); } catch (e) { ok(false, 'manage view ' + id + ': ' + e.message); } });
   E.toast = T0;
   ok(E.healthIssues().filter(i => i.sev === 'bad').length === 0, 'health check still clean after the edits: ' + JSON.stringify(E.healthIssues().map(i => i.msg)));
+
+
+  /* 9c AI agent: every level renders, answers are right, autopilot only makes drafts */
+  E.aiWrapDash(); E.A.go = E.go;
+  for (const t of ['over', 'l1', 'l2', 'l3', 'l4']) { try { E.A.aiTab(t); ok(E.$('v').innerHTML.length > 200 && !/Error:/.test(E.$('v').innerHTML.slice(0, 400)), 'AI tab ' + t + ' renders'); } catch (e) { ok(false, 'AI tab ' + t + ': ' + e.message); } }
+  const qa = q => E.aiAnswer(q);
+  ok(/owe|Total outstanding|Nobody/.test(qa('who owes the most')), 'copilot: owes');
+  ok(/forecast|Estimated take-home/.test(qa('forecast next month')), 'copilot: forecast');
+  ok(/no paid slip|Everyone has/.test(qa('who has no slip this month')), 'copilot: missing slips');
+  ok(/health/i.test(qa('health score')), 'copilot: health');
+  ok(/did not understand/.test(qa('zzzz qqqq')), 'copilot: fallback');
+  const wn = (E.D.workers[0].name || '').split(' ')[0]; if (wn.length >= 3) ok(!/did not understand/.test(qa('loan of ' + wn)) , 'copilot finds a worker by name');
+  const before = E.D.salarySlips.length, paidBefore = E.D.salarySlips.filter(x => x.status === 'Paid').length;
+  const balBefore = JSON.stringify(E.D.loans.map(l => [l.id, l.remaining]).concat(E.D.advances.map(a => [a.id, a.remaining])));
+  E.postSlip = E.postSlip; await E.A.aiDrafts();
+  ok(E.D.salarySlips.filter(x => x.status === 'Paid').length === paidBefore, 'autopilot never finalises a slip');
+  ok(JSON.stringify(E.D.loans.map(l => [l.id, l.remaining]).concat(E.D.advances.map(a => [a.id, a.remaining]))) === balBefore, 'autopilot changes no balance');
+  ok(typeof E.A.pwaInstall === 'function' && typeof E.A.pwaHide === 'function', 'install-as-app actions exist');
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')); ok(man.display === 'standalone' && man.icons.length >= 2 && man.start_url, 'manifest is installable');
 
   /* 10 render every screen */
   E.role = 'admin'; E.D.timeline = [{ action: 'x', type: 'slip', dateStr: new Date().toISOString() }];
