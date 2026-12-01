@@ -8,7 +8,7 @@
     ['loan', 'advance'].forEach(k => E.D[k === 'loan' ? 'loans' : 'advances'].forEach(e => {
       const st = C().settle(e, slips, k), lab = `${C().KIND[k].label} of ${E.wname(e.workerId)} (${e.type})`;
       if (Math.abs((e.paid || 0) - st.paid) > 0.01 || Math.abs((e.remaining || 0) - st.remaining) > 0.01 || e.status !== st.status) out.push({ sev: 'bad', msg: `${lab}: stored paid ${E.fmt(e.paid || 0)} / remaining ${E.fmt(e.remaining || 0)} but slips say paid ${E.fmt(st.paid)} / remaining ${E.fmt(st.remaining)}`, fix: { k, id: e.id, st } });
-      if ((e.history || []).length) { const si = C().r2(e.history.reduce((s, h) => s + (h.installmentAdded || 0), 0)); if (Math.abs(si - (e.installment || 0)) > 0.01) out.push({ sev: 'warn', msg: `${lab}: monthly installment ${E.fmt(e.installment)} differs from the history total ${E.fmt(si)}` }); }
+      const dr = C().drift(e); if (dr) out.push({ sev: 'warn', msg: `${lab}: stored total ${E.fmt(dr.storedAmount)} / monthly ${E.fmt(dr.storedInstallment)} but its portions add up to ${E.fmt(dr.histAmount)} / ${E.fmt(dr.histInstallment)}. Open it in Loans / Salary Advances → ✎ Edit → Fix totals.` });
     }));
     const seen = {}; slips.filter(s => s.status !== 'Reversed').forEach(s => { const key = s.workerId + '|' + s.month; (seen[key] = seen[key] || []).push(s); });
     Object.values(seen).filter(a => a.length > 1).forEach(a => out.push({ sev: 'bad', msg: `${E.wname(a[0].workerId)} has ${a.length} live slips for ${E.mlabel(a[0].month)}: ${a.map(s => '#' + s.slipNo).join(', ')}` }));
