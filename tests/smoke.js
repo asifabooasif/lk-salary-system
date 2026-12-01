@@ -95,6 +95,47 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
   ok(E.healthIssues().length === 0, 'health check clean: ' + JSON.stringify(E.healthIssues().map(i => i.msg)));
   const bad = store.get('loans/L1'); bad.remaining = 1; sync(); ok(E.healthIssues().some(i => i.sev === 'bad'), 'health check detects drift'); bad.remaining = 2500; sync();
 
+
+  /* 9b editing / deleting entries (portions, repayments, whole entry) */
+  E.secure = async (d, f) => f(); E.remove = async (c, i) => { store.delete(keyOf(c, i)); sync(); }; E.toasts = []; const T0 = E.toast; E.toast = (m, t) => { E.toasts.push(m); };
+  const setIn = o => Object.keys(o).forEach(k => { els[k] = Object.assign(els[k] || {}, { value: String(o[k]) }); });
+  const last = () => E.toasts[E.toasts.length - 1] || '';
+  const tryA = async f => { try { await f(); } catch (e) { E.toasts.push(e.message); } };
+  /* advance A1: total 1000, 500 recovered through the Jan slip */
+  setIn({ h_t: 'Salary advance', h_a: 400, h_i: 500, h_s: '2026-01', h_d: '2026-01-05', h_r: '' });
+  await tryA(() => E.A.hSave('advance|A1|h2')); ok(/already recovered/.test(last()) && E.D.advances[0].amount === 1000, 'cannot lower the total below what is recovered: ' + last());
+  setIn({ h_a: 1200, h_i: 600 }); await E.A.hSave('advance|A1|h2');
+  let a1 = E.D.advances.find(x => x.id === 'A1'); ok(a1.amount === 1200 && a1.installment === 600 && a1.paid === 500 && a1.remaining === 700 && a1.status === 'Active', 'portion edit recalculates ' + JSON.stringify([a1.amount, a1.installment, a1.paid, a1.remaining]));
+  setIn({ h_a: 500, h_i: 500 }); await E.A.hSave('advance|A1|h2');
+  a1 = E.D.advances.find(x => x.id === 'A1'); ok(a1.remaining === 0 && a1.status === 'Completed', 'total equal to recovered completes it');
+  setIn({ h_a: 800, h_i: 400 }); await E.A.hSave('advance|A1|h2'); a1 = E.D.advances.find(x => x.id === 'A1'); ok(a1.remaining === 300 && a1.status === 'Active', 'raising the total re-opens a completed advance');
+  /* legacy advance without history */
+  put('advances', 'A2', { workerId: 'w1', type: 'Festival advance', amount: 3000, installment: 1000, paid: 0, remaining: 3000, status: 'Active', startMonth: '2026-06', paidMonths: [], issueDate: '2026-06-01' });
+  setIn({ h_t: 'Festival advance', h_a: 3600, h_i: 1200, h_s: '2026-06', h_d: '2026-06-01', h_r: 'corrected' }); await E.A.hSave('advance|A2|m0');
+  let a2 = E.D.advances.find(x => x.id === 'A2'); ok(a2.history.length === 1 && a2.amount === 3600 && a2.installment === 1200 && a2.remaining === 3600, 'legacy entry is edited ' + JSON.stringify(a2.history));
+  /* two portions: delete one */
+  put('advances', 'A3', { workerId: 'w1', type: 'Salary advance + Emergency cash', amount: 3000, installment: 1500, paid: 0, remaining: 3000, status: 'Active', startMonth: '2026-07', paidMonths: [], history: [{ id: 'q1', type: 'Salary advance', amountAdded: 2000, installmentAdded: 1000, startMonth: '2026-07' }, { id: 'q2', type: 'Emergency cash', amountAdded: 1000, installmentAdded: 500, startMonth: '2026-08' }] });
+  await E.A.hDel('advance|A3|q2'); let a3 = E.D.advances.find(x => x.id === 'A3'); ok(a3.history.length === 1 && a3.amount === 2000 && a3.installment === 1000 && a3.remaining === 2000 && a3.type === 'Salary advance', 'portion deleted ' + JSON.stringify([a3.amount, a3.installment, a3.type]));
+  await E.A.hDel('advance|A3|q1'); ok(/only portion/.test(last()), 'the only portion cannot be deleted');
+  /* stored totals that disagree with the portions block editing until fixed */
+  put('advances', 'A4', { workerId: 'w1', type: 'Salary advance', amount: 9999, installment: 1000, paid: 0, remaining: 9999, status: 'Active', startMonth: '2026-07', paidMonths: [], history: [{ id: 'r1', type: 'Salary advance', amountAdded: 2000, installmentAdded: 1000, startMonth: '2026-07' }] });
+  ok(E.healthIssues().some(i => /portions add up/.test(i.msg)), 'health check reports total drift');
+  setIn({ h_t: 'Salary advance', h_a: 2500, h_i: 1000, h_s: '2026-07', h_d: '', h_r: '' }); await tryA(() => E.A.hSave('advance|A4|r1')); ok(E.D.advances.find(x => x.id === 'A4').amount === 9999 && /Fix totals/.test(last()), 'edit refused while totals disagree: ' + last());
+  await E.A.entFix('advance|A4'); let a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.amount === 2000 && a4.remaining === 2000, 'Fix totals follows the portions');
+  /* cash repayment: add, edit, delete */
+  setIn({ r_m: 'cash', r_a: 600, r_d: '2026-08-01', r_n: 'cash' }); await E.A.repaySave('advance|A4'); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 600 && a4.remaining === 1400, 'cash repayment');
+  const pid = a4.manualPayments[0].id;
+  setIn({ p_a: 800, p_d: '2026-08-01', p_n: 'fixed' }); await E.A.mpSave('advance|A4|' + pid); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 800 && a4.remaining === 1200, 'repayment edited');
+  setIn({ p_a: 2500 }); await tryA(() => E.A.mpSave('advance|A4|' + pid)); ok(E.D.advances.find(x => x.id === 'A4').paid === 800 && /repayment amount|already recovered|total/.test(last()), 'repayment above the total refused: ' + last());
+  await E.A.entDel('advance|A4'); ok(!!E.D.advances.find(x => x.id === 'A4') && /repayments/.test(last()), 'entry with repayments cannot be deleted: ' + last());
+  await E.A.mpDel('advance|A4|' + pid); a4 = E.D.advances.find(x => x.id === 'A4'); ok(a4.paid === 0 && a4.remaining === 2000 && !(a4.manualPayments || []).length, 'repayment deleted, balance restored');
+  await E.A.entDel('advance|A4'); ok(!E.D.advances.find(x => x.id === 'A4'), 'unused entry deleted');
+  await E.A.entDel('advance|A1'); ok(!!E.D.advances.find(x => x.id === 'A1') && /#SL-2601-0001|slip/.test(last()), 'entry used on a slip cannot be deleted');
+  /* manage screen renders for every shape */
+  ['A1', 'A2', 'A3'].forEach(id => { try { E.A.entHist('advance|' + id); ok(true); } catch (e) { ok(false, 'manage view ' + id + ': ' + e.message); } });
+  E.toast = T0;
+  ok(E.healthIssues().filter(i => i.sev === 'bad').length === 0, 'health check still clean after the edits: ' + JSON.stringify(E.healthIssues().map(i => i.msg)));
+
   /* 10 render every screen */
   E.role = 'admin'; E.D.timeline = [{ action: 'x', type: 'slip', dateStr: new Date().toISOString() }];
   for (const id of Object.keys(E.R)) { for (const p of ['', id === 'worker' ? 'w1' : id === 'ledger' ? 'w1' : id === 'payslip' ? 'new~w1' : '']) { try { const h = E.R[id].fn(p); ok(typeof h === 'string' && h.length > 20, 'route ' + id + ' renders'); } catch (e) { ok(false, 'route ' + id + ' threw: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } } }

@@ -67,5 +67,36 @@ eq(C.noPay(26000, 26, 2, 1), 2500, 'no-pay 2.5 days');
 /* 10. rounding: no float drift */
 eq(C.slipTotals([{ id: 'basic', amount: 0.1 }, { id: 'a', amount: 0.2 }], []).gross, 0.3, 'float');
 
+/* 11. editing entries: everything derives from the portions, and bad edits are refused */
+const adv = { id: 'A1', workerId: 'w', type: 'Salary advance', amount: 3000, installment: 1000, startMonth: '2026-01', status: 'Active', paid: 1000, remaining: 2000,
+  history: [{ id: 'p1', type: 'Salary advance', amountAdded: 2000, installmentAdded: 1000, startMonth: '2026-01' }, { id: 'p2', type: 'Festival advance', amountAdded: 1000, installmentAdded: 0, startMonth: '2026-02' }] };
+const aSlips = [{ status: 'Paid', month: '2026-01', slipNo: 'S1', advancesDeducted: [{ advanceId: 'A1', amount: 1000 }] }];
+eq(C.drift(adv), null, 'consistent entry has no drift');
+eq(C.drift(Object.assign({}, adv, { amount: 3500 })).histAmount, 3000, 'drift detected');
+const rb = C.rebuild(adv, adv.history, [], aSlips, 'advance');
+eq([rb.amount, rb.installment, rb.paid, rb.remaining, rb.status, rb.type, rb.startMonth], [3000, 1000, 1000, 2000, 'Active', 'Salary advance + Festival advance', '2026-01'], 'rebuild');
+/* raise a portion */
+const up = adv.history.map(h => h.id === 'p2' ? Object.assign({}, h, { amountAdded: 1500 }) : h);
+let v = C.validate(adv, up, [], aSlips, 'advance'); eq([v.errors.length, v.next.amount, v.next.remaining], [0, 3500, 2500], 'edit amount up');
+/* lower below what is already recovered */
+v = C.validate(adv, adv.history.map(h => h.id === 'p1' ? Object.assign({}, h, { amountAdded: 500 }) : h).filter(h => h.id === 'p1'), [], aSlips, 'advance'); eq(v.errors.length > 0, true, 'total below recovered is refused');
+v = C.validate(adv, adv.history.filter(h => h.id === 'p2'), [], aSlips, 'advance'); eq([v.errors.length, v.next.amount, v.next.remaining, v.next.status], [0, 1000, 0, 'Completed'], 'removing a portion so the total equals what is recovered completes the entry');
+/* exactly recovered completes it */
+v = C.validate(adv, [Object.assign({}, adv.history[0], { amountAdded: 1000 })], [], aSlips, 'advance'); eq([v.errors.length, v.next.remaining, v.next.status], [0, 0, 'Completed'], 'total == recovered completes the entry');
+/* installment rules */
+v = C.validate(adv, adv.history.map(h => Object.assign({}, h, { installmentAdded: 0 })), [], aSlips, 'advance'); eq(v.errors.length, 1, 'zero installment while owed is refused');
+v = C.validate(adv, adv.history.map(h => h.id === 'p1' ? Object.assign({}, h, { installmentAdded: 5000 }) : h), [], aSlips, 'advance'); eq(v.errors.length, 1, 'installment larger than total is refused');
+/* repayments */
+v = C.validate(adv, adv.history, [{ id: 'm1', amount: 500, mode: 'cash' }], aSlips, 'advance'); eq([v.errors.length, v.next.paid, v.next.remaining], [0, 1500, 1500], 'cash repayment counted');
+v = C.validate(adv, adv.history, [{ id: 'm1', amount: 2500, mode: 'cash' }], aSlips, 'advance'); eq(v.errors.length > 0, true, 'repayment beyond the total is refused');
+/* a draft that would over-deduct only warns */
+v = C.validate(adv, adv.history, [{ id: 'm1', amount: 1900, mode: 'cash' }], aSlips.concat([{ status: 'Draft', month: '2026-02', slipNo: 'S2', advancesDeducted: [{ advanceId: 'A1', amount: 1000 }] }]), 'advance'); eq([v.errors.length, v.warnings.length], [0, 1], 'draft warning');
+/* legacy entry without history */
+const old = { id: 'L9', type: 'Personal', amount: 900, installment: 300, startMonth: '2026-03', issueDate: '2026-03-02' };
+const oh = C.ensureHistory(old); eq([oh.length, oh[0].id, oh[0].amountAdded, oh[0].installmentAdded], [1, 'm0', 900, 300], 'legacy entry gets one portion');
+eq(C.rebuild(old, oh, [], [], 'loan').amount, 900, 'legacy rebuild keeps the total');
+/* cents never drift */
+eq(C.rebuild({ id: 'x' }, [{ amountAdded: 0.1, installmentAdded: 0.1 }, { amountAdded: 0.2, installmentAdded: 0.2 }], [], [], 'loan').amount, 0.3, 'float');
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
