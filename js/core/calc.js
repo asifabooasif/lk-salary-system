@@ -92,7 +92,65 @@
     return r2((basic / workDays) * ((absent || 0) + 0.5 * (half || 0)));
   }
 
-  const api = { r2, KIND, portions, dueInstallment, settle, planDeduction, installmentDelta, monthsLeft, slipTotals, componentDefault, slipFromRows, epfEtf, noPay };
+  /* ================= editing a loan / advance =================
+     Everything stored on an entry except the repayments is DERIVED from its portions (history):
+       amount = sum(amountAdded)   installment = sum(installmentAdded)   type = the distinct portion types   startMonth = earliest portion
+     and paid / remaining / paidMonths / status always come from settle().  rebuild() produces all of them in one go and
+     validate() refuses any change that would make the books wrong (total below what is already recovered, zero installment ...). */
+  const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const money = n => r2(n).toFixed(2);
+
+  /* the portions of an entry; an older record that has none gets one built from its own numbers (id 'm0'); portions without an id get 'i<index>' */
+  function ensureHistory(e) {
+    const h = e.history || [];
+    if (h.length) return h.map((x, i) => x.id ? x : Object.assign({}, x, { id: 'i' + i }));
+    return [{ id: 'm0', date: e.issueDate || e.createdAt || '', type: e.type || '', amountAdded: r2(e.amount), installmentAdded: r2(e.installment), startMonth: e.startMonth || '', reason: e.reason || 'Initial (before history tracking)', addedBy: e.createdByEmail || 'system', addedByName: e.createdBy || 'System', migrated: true }];
+  }
+  function typeOf(hist, fallback) {
+    const t = []; hist.forEach(h => String(h.type || '').split(' + ').map(x => x.trim()).filter(Boolean).forEach(x => { if (!t.includes(x)) t.push(x); }));
+    return t.length ? t.join(' + ') : (fallback || '');
+  }
+  function sumHist(hist) {
+    return { amount: r2(hist.reduce((s, h) => s + (Number(h.amountAdded) || 0), 0)), installment: r2(hist.reduce((s, h) => s + (Number(h.installmentAdded) || 0), 0)) };
+  }
+  /* stored total / installment that no longer equal the sum of the portions (damage from the old app); null when they agree */
+  function drift(e) {
+    const h = e.history || []; if (!h.length) return null;
+    const s = sumHist(h), inst = Math.max(0, s.installment);
+    if (Math.abs(s.amount - r2(e.amount)) <= 0.01 && Math.abs(inst - r2(e.installment)) <= 0.01) return null;
+    return { storedAmount: r2(e.amount), histAmount: s.amount, storedInstallment: r2(e.installment), histInstallment: inst };
+  }
+  /* every derived field of an entry, from its portions + repayments + the Paid slips */
+  function rebuild(e, hist, manual, slips, kind) {
+    const s = sumHist(hist), amount = s.amount, installment = Math.max(0, s.installment);
+    const st = settle(Object.assign({}, e, { amount, manualPayments: manual }), slips, kind);
+    const starts = hist.map(h => h.startMonth).filter(Boolean).sort();
+    return { history: hist, manualPayments: manual, amount, installment, type: typeOf(hist, e.type), startMonth: starts[0] || e.startMonth || '', paid: st.paid, remaining: st.remaining, paidMonths: st.paidMonths, status: st.status };
+  }
+  /* { errors[], warnings[], next } for a proposed set of portions + repayments. Nothing is written here. */
+  function validate(e, hist, manual, slips, kind, fmt) {
+    fmt = fmt || money; const errors = [], warnings = [], K = KIND[kind];
+    if (!hist.length) errors.push('An entry needs at least one portion.');
+    hist.forEach((h, i) => {
+      const n = hist.length > 1 ? 'Portion ' + (i + 1) + ': ' : '';
+      if (!(r2(h.amountAdded) > 0)) errors.push(n + 'the amount must be above 0.');
+      if (!MONTH.test(h.startMonth || '')) errors.push(n + 'choose the first deduction month.');
+      if (!isFinite(Number(h.installmentAdded))) errors.push(n + 'the installment is not a number.');
+    });
+    (manual || []).forEach(p => { if (!(r2(p.amount) > 0)) errors.push('A repayment amount must be above 0.'); });
+    const next = rebuild(e, hist, manual || [], slips, kind);
+    const st = settle(Object.assign({}, e, { amount: next.amount, manualPayments: manual || [] }), slips, kind);
+    const recovered = r2(st.paid + st.writtenOff);
+    if (recovered > next.amount + 0.005) errors.push(`${fmt(recovered)} is already recovered (pay slips and repayments), but the total would become ${fmt(next.amount)}. The total cannot be lower than what is already recovered.`);
+    if (next.status === 'Active') {
+      if (!(next.installment > 0)) errors.push('The monthly installment must be above 0 while a balance is still owed.');
+      else if (next.installment > next.amount + 0.005) errors.push(`The monthly installment ${fmt(next.installment)} is larger than the total ${fmt(next.amount)}.`);
+    }
+    (slips || []).forEach(s => { if (s.status === 'Draft') (s[K.arr] || []).forEach(x => { if (x[K.id] === e.id && (Number(x.amount) || 0) > next.remaining + 0.005) warnings.push(`Draft slip #${s.slipNo} deducts ${fmt(x.amount)} but only ${fmt(next.remaining)} will remain: open that draft and correct it before finalising.`); }); });
+    return { errors, warnings, next };
+  }
+
+  const api = { r2, KIND, portions, dueInstallment, settle, planDeduction, installmentDelta, monthsLeft, slipTotals, componentDefault, slipFromRows, epfEtf, noPay, ensureHistory, typeOf, sumHist, drift, rebuild, validate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root && root.ERP) root.ERP.calc = api;
 })(typeof window !== 'undefined' ? window : null);
