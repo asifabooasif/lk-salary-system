@@ -37,6 +37,14 @@
   E.closeM = () => { const c = E.modalCtx; E.modalCtx = null; $('mw').classList.remove('o'); $('mw').innerHTML = ''; if (c && c.onClose) c.onClose(); };
   E.A.close = E.closeM;
   E.modalOpen = () => $('mw').classList.contains('o');
+
+  /* promise-based confirm / alert used by modules (loans.js, close.js, datatools.js) */
+  E.confirm = (msg, fn) => {
+    if (typeof fn === 'function') { if (confirm(msg)) return fn(); return; }
+    return Promise.resolve(confirm(msg));
+  };
+  E.alert = (msg, title) => E.modal(title || 'Notice', `<p style="line-height:1.6">${msg}</p>`, '<button class="btn p" data-a="close">OK</button>');
+
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && E.modalOpen()) E.closeM(); });
 
   E.kpi = (l, v, s, c) => `<div class="k ${c || ''}"><small>${l}</small><div>${v}</div><i>${s || ''}</i></div>`;
