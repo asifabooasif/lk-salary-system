@@ -37,11 +37,11 @@
   const allDepts = cur => { const seen = {}, out = []; E.depts().concat((E.D.workers || []).map(x => x.department), [cur]).forEach(d => { d = String(d || '').trim(); if (d && !seen[d.toLowerCase()]) { seen[d.toLowerCase()] = 1; out.push(d); } }); return out.sort((a, b) => a.localeCompare(b)); };
   function form(w) {
     w = w || {};
-    return `<div class="g2">${fld('w_name', 'Full name *', w.name)}${fld('w_emp', 'Employee ID *', w.empId)}
-    ${fld('w_email', 'Email (also the worker\'s login email)', w.email, 'email')}${fld('w_pos', 'Position *', w.position)}
-    <div class="f">Department *<select id="w_dep">${E.opts(allDepts(w.department), String(w.department || '').trim(), 'Select')}</select><input id="w_dep2" placeholder="…or type a new department" style="margin-top:6px"></div>${fld('w_sal', 'Basic salary *', w.salary, 'number', 'step="0.01" inputmode="decimal"')}
+    return `<div class="g2">${fld('w_name', 'Full name *', w.name || w.fullName || w.workerName)}${fld('w_emp', 'Employee ID (optional, made automatically if empty)', w.empId || w.employeeId || w.empNo)}
+    ${fld('w_email', 'Email (also the worker\'s login email)', w.email, 'email')}${fld('w_pos', 'Position', w.position)}
+    <div class="f">Department<select id="w_dep">${E.opts(allDepts(w.department), String(w.department || '').trim(), 'Select')}</select><input id="w_dep2" placeholder="…or type a new department" style="margin-top:6px"></div>${fld('w_sal', 'Basic salary *', w.salary, 'number', 'step="0.01" inputmode="decimal"')}
     ${fld('w_allow', 'Fixed allowances', w.allowances || 0, 'number', 'step="0.01" inputmode="decimal"')}${fld('w_ot', 'Overtime rate per hour (0 = off)', w.otRate || 0, 'number', 'step="0.01" inputmode="decimal"')}
-    ${fld('w_join', 'Join date *', w.joinDate || E.today(), 'date')}${fld('w_phone', 'Phone', w.phone, 'tel')}
+    ${fld('w_join', 'Join date', w.joinDate || E.today(), 'date')}${fld('w_phone', 'Phone', w.phone, 'tel')}
     ${fld('w_wa', 'WhatsApp number', w.whatsapp, 'tel', 'placeholder="0771234567"')}${fld('w_nic', 'NIC / Tax ID', w.taxId)}
     ${fld('w_epf', 'EPF number', w.epfNo)}${fld('w_bank', 'Bank name', w.bank)}${fld('w_acc', 'Account number', w.account)}
     <div class="f">Status<select id="w_st">${E.opts(['Active', 'Inactive'], w.status || 'Active')}</select></div></div>
@@ -52,10 +52,15 @@
   E.A.wSave = id => E.once('wsave', async () => {
     const o = { name: E.val('w_name'), empId: E.val('w_emp'), email: E.val('w_email').toLowerCase(), position: E.val('w_pos'), department: E.val('w_dep2') || E.val('w_dep'), salary: E.num('w_sal'), allowances: E.num('w_allow'), otRate: E.num('w_ot'),
       joinDate: E.val('w_join'), phone: E.val('w_phone'), whatsapp: E.val('w_wa'), taxId: E.val('w_nic'), epfNo: E.val('w_epf'), bank: E.val('w_bank'), account: E.val('w_acc'), status: E.val('w_st') || 'Active', address: E.$('w_addr').value.trim() };
-    if (!o.name || !o.empId || !o.position || !o.department || !o.joinDate) return E.toast('Fill name, ID, position, department and join date', 'error');
-    if (o.salary < 0) return E.toast('Salary cannot be negative', 'error');
-    if (E.D.workers.some(w => w.id !== id && (w.empId || '').toLowerCase() === o.empId.toLowerCase())) return E.toast('That Employee ID is already used', 'error');
-    if (o.email && E.D.workers.some(w => w.id !== id && (w.email || '').toLowerCase() === o.email)) return E.toast('That email belongs to another worker', 'error');
+    /* editing must never be blocked by a blank detail the record already lacked: only the name is truly required, the rest fall back to what is saved (or a sensible default) */
+    const old = id ? (E.worker(id) || {}) : {}, same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    o.name = o.name || old.name || old.fullName || '';
+    if (!o.name) { const n = E.$('w_name'); if (n && n.focus) n.focus(); return E.toast('Please type the worker\'s name', 'error'); }
+    o.empId = o.empId || old.empId || old.employeeId || ('EMP-' + String(1 + Math.max(0, ...E.D.workers.map(w => parseInt(String(w.empId || '').replace(/\D/g, ''), 10) || 0))).padStart(3, '0'));
+    o.position = o.position || old.position || 'Worker'; o.department = o.department || old.department || 'Unassigned'; o.joinDate = o.joinDate || old.joinDate || E.today();
+    if (!(o.salary >= 0)) return E.toast('Salary must be a number, 0 or more', 'error');
+    if (!same(o.empId, old.empId) && E.D.workers.some(w => w.id !== id && same(w.empId, o.empId))) return E.toast('The Employee ID ' + o.empId + ' is used by another worker. Change it or leave it as it was.', 'error');
+    if (o.email && !same(o.email, old.email) && E.D.workers.some(w => w.id !== id && same(w.email, o.email))) return E.toast('The email ' + o.email + ' belongs to another worker.', 'error');
     if (id) o.id = id;
     const nid = await E.save('workers', o);
     E.log(id ? 'Updated worker' : 'Added worker', 'worker', `${o.name} (${o.empId})`, nid);

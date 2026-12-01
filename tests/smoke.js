@@ -166,6 +166,13 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
     setIn({ w_name: w0.name, w_emp: w0.empId, w_email: w0.email || '', w_pos: w0.position || 'Worker', w_dep: 'Odd Dept', w_dep2: '', w_sal: 46000, w_allow: 0, w_ot: 0, w_join: w0.joinDate || '2026-01-01', w_phone: '', w_wa: '', w_nic: '', w_epf: '', w_bank: '', w_acc: '', w_st: 'Active' }); els.w_addr = { value: '' };
     E.save = async (c, o) => { const cur = E.D[c].find(x => x.id === o.id) || {}; put(c, o.id, Object.assign({}, cur, o)); return o.id; }; await E.A.wSave(w0.id); ok(E.D.workers.find(x => x.id === w0.id).salary === 46000, 'worker edit saves: ' + last()); }
 
+
+  /* 9e blank / duplicate-looking details must not block a salary edit */
+  { const w0 = E.D.workers[0]; put('workers', w0.id, Object.assign({}, w0, { department: '', position: '', joinDate: '' }));
+    E.A.wEdit(w0.id); setIn({ w_name: w0.name, w_emp: '', w_email: w0.email || '', w_pos: '', w_dep: '', w_dep2: '', w_sal: 47000, w_allow: 0, w_ot: 0, w_join: '', w_phone: '', w_wa: '', w_nic: '', w_epf: '', w_bank: '', w_acc: '', w_st: 'Active' }); els.w_addr = { value: '' };
+    await E.A.wSave(w0.id); const n = E.D.workers.find(x => x.id === w0.id); ok(n.salary === 47000 && n.empId && n.position && n.department && n.joinDate, 'salary edit saves even with blank position / department / join date / id: ' + last());
+    const T1 = E.toast; E.toast = m => { E.toasts.push(m); }; setIn({ w_name: '' }); await E.A.wSave(undefined); E.toast = T1; ok(/name/.test(last()), 'a NEW worker without a name asks for the name only'); }
+
   /* 10 render every screen */
   E.role = 'admin'; E.D.timeline = [{ action: 'x', type: 'slip', dateStr: new Date().toISOString() }];
   for (const id of Object.keys(E.R)) { for (const p of ['', id === 'worker' ? 'w1' : id === 'ledger' ? 'w1' : id === 'payslip' ? 'new~w1' : '']) { try { const h = E.R[id].fn(p); ok(typeof h === 'string' && h.length > 20, 'route ' + id + ' renders'); } catch (e) { ok(false, 'route ' + id + ' threw: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } } }
