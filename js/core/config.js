@@ -2,7 +2,7 @@
    NOTE: collection names are the SAME as the old single-file salary app, so existing Firestore data keeps working. */
 window.ERP = {
   cfg: {
-    version: '1.0.0',
+    version: '1.1.0',
     defaultAdmin: 'asifabooasif@gmail.com',
     firebase: {
       apiKey: "AIzaSyCWjiSNJWgCp5xSC4jWfFrjnxgJ6sILC7w",

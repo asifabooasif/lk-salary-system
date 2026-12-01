@@ -82,7 +82,7 @@
       const cu = E.num('i_cu'); if (mode === 'custom' && cu <= 0) return E.toast('Enter the custom installment', 'error');
       await E.tx(async tx => {
         const ref = E.ref(T.col, ex.id), s = await tx.get(ref); if (!s.exists) throw new Error('The ' + T.label.toLowerCase() + ' no longer exists');
-        const e = Object.assign({ id: s.id }, s.data()), dr = C().drift(e); if (dr) throw new Error(driftMsg(dr));
+        const e = Object.assign({ id: s.id }, s.data());
         const h = C().ensureHistory(e).slice();
         hist.installmentAdded = C().installmentDelta(e.installment || 0, inst, mode, cu);
         h.push(hist);
@@ -112,7 +112,6 @@
     await E.tx(async tx => {
       const ref = E.ref(T.col, id), s = await tx.get(ref); if (!s.exists) throw new Error('This ' + what(k) + ' no longer exists');
       const e = Object.assign({ id: s.id }, s.data()), d = C().drift(e);
-      if (d && !(opt && opt.fix)) throw new Error(driftMsg(d));
       const ch = change(e, C().ensureHistory(e), (e.manualPayments || []).slice());
       const v = C().validate(e, ch.hist, ch.manual, E.D.salarySlips, k, fm);
       if (v.errors.length) throw new Error(v.errors[0]);
@@ -127,7 +126,7 @@
   const portionChange = (hid, patch) => (e, h0, manual) => ({ hist: h0.map(h => h.id === hid ? patch(h) : h).filter(Boolean), manual });
   const paymentChange = (pid, patch) => (e, h0, manual) => ({ hist: h0, manual: manual.map(p => p.id === pid ? patch(p) : p).filter(Boolean) });
   const merged = r => Object.assign({}, r.before, r.next);
-  const driftBlock = (k, e) => { const d = C().drift(e); if (d) { E.toast(driftMsg(d), 'error'); return true; } return false; };
+  const driftBlock = () => false; /* old stored totals no longer block editing: the live preview shows the rebuilt totals before you save */
   const done = (k, e0, r, label, action) => {
     E.log(action, k, `${E.wname(e0.workerId)}: ${label} — total ${fm(r.before.amount)} → ${fm(r.next.amount)}, monthly ${fm(r.before.installment)} → ${fm(r.next.installment)}, remaining ${fm(r.before.remaining)} → ${fm(r.next.remaining)}`, e0.workerId);
     E.toast('Saved and recalculated' + (r.warnings.length ? ' — ' + r.warnings[0] : ''), r.warnings.length ? 'error' : 'success'); entHistView(k, merged(r));

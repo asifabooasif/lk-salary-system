@@ -103,7 +103,7 @@
   /* the portions of an entry; an older record that has none gets one built from its own numbers (id 'm0'); portions without an id get 'i<index>' */
   function ensureHistory(e) {
     const h = e.history || [];
-    if (h.length) return h.map((x, i) => x.id ? x : Object.assign({}, x, { id: 'i' + i }));
+    if (h.length) return h.map((x, i) => Object.assign({}, x, { id: x.id || 'i' + i, startMonth: MONTH.test(x.startMonth || '') ? x.startMonth : (MONTH.test(e.startMonth || '') ? e.startMonth : (x.startMonth || '')) }));
     return [{ id: 'm0', date: e.issueDate || e.createdAt || '', type: e.type || '', amountAdded: r2(e.amount), installmentAdded: r2(e.installment), startMonth: e.startMonth || '', reason: e.reason || 'Initial (before history tracking)', addedBy: e.createdByEmail || 'system', addedByName: e.createdBy || 'System', migrated: true }];
   }
   function typeOf(hist, fallback) {
@@ -131,7 +131,10 @@
   function validate(e, hist, manual, slips, kind, fmt) {
     fmt = fmt || money; const errors = [], warnings = [], K = KIND[kind];
     if (!hist.length) errors.push('An entry needs at least one portion.');
+    const orig = ensureHistory(e);
     hist.forEach((h, i) => {
+      /* only portions that are being changed are checked field by field: an old untouched portion never blocks editing another one */
+      const o = orig.find(x => x.id === h.id); if (o && JSON.stringify(o) === JSON.stringify(h)) return;
       const n = hist.length > 1 ? 'Portion ' + (i + 1) + ': ' : '';
       if (!(r2(h.amountAdded) > 0)) errors.push(n + 'the amount must be above 0.');
       if (!MONTH.test(h.startMonth || '')) errors.push(n + 'choose the first deduction month.');
