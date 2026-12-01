@@ -159,6 +159,13 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
   ok(typeof E.A.pwaInstall === 'function' && typeof E.A.pwaHide === 'function', 'install-as-app actions exist');
   const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')); ok(man.display === 'standalone' && man.icons.length >= 2 && man.start_url, 'manifest is installable');
 
+
+  /* 9d editing a worker whose department is not in the Departments list must work */
+  { const w0 = E.D.workers[0], saveDep = w0.department; put('workers', w0.id, Object.assign({}, w0, { department: 'Odd Dept' }));
+    E.A.wEdit(w0.id); const html = E.$('mw').innerHTML; ok(/<option value="Odd Dept" selected/.test(html), 'edit form keeps a department that is not in the list');
+    setIn({ w_name: w0.name, w_emp: w0.empId, w_email: w0.email || '', w_pos: w0.position || 'Worker', w_dep: 'Odd Dept', w_dep2: '', w_sal: 46000, w_allow: 0, w_ot: 0, w_join: w0.joinDate || '2026-01-01', w_phone: '', w_wa: '', w_nic: '', w_epf: '', w_bank: '', w_acc: '', w_st: 'Active' }); els.w_addr = { value: '' };
+    E.save = async (c, o) => { const cur = E.D[c].find(x => x.id === o.id) || {}; put(c, o.id, Object.assign({}, cur, o)); return o.id; }; await E.A.wSave(w0.id); ok(E.D.workers.find(x => x.id === w0.id).salary === 46000, 'worker edit saves: ' + last()); }
+
   /* 10 render every screen */
   E.role = 'admin'; E.D.timeline = [{ action: 'x', type: 'slip', dateStr: new Date().toISOString() }];
   for (const id of Object.keys(E.R)) { for (const p of ['', id === 'worker' ? 'w1' : id === 'ledger' ? 'w1' : id === 'payslip' ? 'new~w1' : '']) { try { const h = E.R[id].fn(p); ok(typeof h === 'string' && h.length > 20, 'route ' + id + ' renders'); } catch (e) { ok(false, 'route ' + id + ' threw: ' + e.stack.split('\n').slice(0, 3).join(' | ')); } } }

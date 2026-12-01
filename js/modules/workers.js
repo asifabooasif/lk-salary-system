@@ -15,7 +15,7 @@
     ws.sort(S[f.sort]);
     const pg = E.page('workers', ws);
     return `<div class="bar"><input id="w_q" placeholder="🔍 Search name, ID, phone…" value="${E.esc(f.q)}" style="flex:1;min-width:180px">
-      <select id="w_d" data-hook="wf">${E.opts(E.depts(), f.dept, 'All departments')}</select>
+      <select id="w_d" data-hook="wf">${E.opts(allDepts(), f.dept, 'All departments')}</select>
       <select id="w_s" data-hook="wf">${E.opts(['Active', 'Inactive'], f.st, 'All')}</select>
       <select id="w_o" data-hook="wf">${E.opts([['nameAsc', 'Name A-Z'], ['nameDesc', 'Name Z-A'], ['salaryDesc', 'Highest salary'], ['salaryAsc', 'Lowest salary'], ['dateDesc', 'Newest']], f.sort)}</select>
       ${E.can('editor') ? '<button class="btn p" data-a="wAdd">➕ Add worker</button>' : ''}</div>
@@ -33,11 +33,13 @@
 
   /* ---------- add / edit ---------- */
   const fld = (id, label, val, type, extra) => `<div class="f">${label}<input id="${id}" type="${type || 'text'}" value="${E.esc(val ?? '')}" ${extra || ''}></div>`;
+  /* every department known anywhere: the Departments list + the ones already on workers (so an edited worker's own department always shows) */
+  const allDepts = cur => { const seen = {}, out = []; E.depts().concat((E.D.workers || []).map(x => x.department), [cur]).forEach(d => { d = String(d || '').trim(); if (d && !seen[d.toLowerCase()]) { seen[d.toLowerCase()] = 1; out.push(d); } }); return out.sort((a, b) => a.localeCompare(b)); };
   function form(w) {
     w = w || {};
     return `<div class="g2">${fld('w_name', 'Full name *', w.name)}${fld('w_emp', 'Employee ID *', w.empId)}
     ${fld('w_email', 'Email (also the worker\'s login email)', w.email, 'email')}${fld('w_pos', 'Position *', w.position)}
-    <div class="f">Department *<select id="w_dep">${E.opts(E.depts(), w.department, 'Select')}</select></div>${fld('w_sal', 'Basic salary *', w.salary, 'number', 'step="0.01" inputmode="decimal"')}
+    <div class="f">Department *<select id="w_dep">${E.opts(allDepts(w.department), String(w.department || '').trim(), 'Select')}</select><input id="w_dep2" placeholder="…or type a new department" style="margin-top:6px"></div>${fld('w_sal', 'Basic salary *', w.salary, 'number', 'step="0.01" inputmode="decimal"')}
     ${fld('w_allow', 'Fixed allowances', w.allowances || 0, 'number', 'step="0.01" inputmode="decimal"')}${fld('w_ot', 'Overtime rate per hour (0 = off)', w.otRate || 0, 'number', 'step="0.01" inputmode="decimal"')}
     ${fld('w_join', 'Join date *', w.joinDate || E.today(), 'date')}${fld('w_phone', 'Phone', w.phone, 'tel')}
     ${fld('w_wa', 'WhatsApp number', w.whatsapp, 'tel', 'placeholder="0771234567"')}${fld('w_nic', 'NIC / Tax ID', w.taxId)}
@@ -48,7 +50,7 @@
   E.A.wAdd = () => { E.need('editor'); E.modal('Add worker', form(), '<button class="btn" data-a="close">Cancel</button><button class="btn p" data-a="wSave">Save</button>', true); };
   E.A.wEdit = id => { E.need('editor'); E.modal('Edit worker', form(E.worker(id)), `<button class="btn" data-a="close">Cancel</button><button class="btn p" data-a="wSave" data-id="${id}">Save</button>`, true); };
   E.A.wSave = id => E.once('wsave', async () => {
-    const o = { name: E.val('w_name'), empId: E.val('w_emp'), email: E.val('w_email').toLowerCase(), position: E.val('w_pos'), department: E.val('w_dep'), salary: E.num('w_sal'), allowances: E.num('w_allow'), otRate: E.num('w_ot'),
+    const o = { name: E.val('w_name'), empId: E.val('w_emp'), email: E.val('w_email').toLowerCase(), position: E.val('w_pos'), department: E.val('w_dep2') || E.val('w_dep'), salary: E.num('w_sal'), allowances: E.num('w_allow'), otRate: E.num('w_ot'),
       joinDate: E.val('w_join'), phone: E.val('w_phone'), whatsapp: E.val('w_wa'), taxId: E.val('w_nic'), epfNo: E.val('w_epf'), bank: E.val('w_bank'), account: E.val('w_acc'), status: E.val('w_st') || 'Active', address: E.$('w_addr').value.trim() };
     if (!o.name || !o.empId || !o.position || !o.department || !o.joinDate) return E.toast('Fill name, ID, position, department and join date', 'error');
     if (o.salary < 0) return E.toast('Salary cannot be negative', 'error');
