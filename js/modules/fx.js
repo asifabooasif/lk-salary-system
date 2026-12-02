@@ -1,7 +1,9 @@
 /* Motion helpers: animated numbers on every KPI card, button ripple, living background on the sign-in screen.
    Nothing here touches data. It is skipped for people who prefer reduced motion. */
 (E => {
-  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let calm = false; try { calm = !!(JSON.parse(localStorage.getItem('sal_prefs') || '{}') || {}).calm; } catch (e) { }
+  const lite = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.connection && navigator.connection.saveData);
+  const still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || calm || lite;
   if (still) return;
   /* ---- count-up: "Rs 1,234.50" counts from 0 to 1,234.50 once, keeping the text around the number ---- */
   const countUp = el => {

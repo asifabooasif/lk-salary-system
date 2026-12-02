@@ -111,8 +111,9 @@ tbody tr{transition:background .15s}tbody tr:hover{background:var(--acs)}
 h2,h3{letter-spacing:.1px}
 #syn{animation:fxBlink 2.4s ease-in-out infinite}
 /* cursor spotlight on cards */
-.kp .k::before,.ai-card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(122,162,255,.22),transparent 60%)}
-.kp .k:hover::before,.ai-card:hover::before{opacity:1}
+.ai-card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(122,162,255,.22),transparent 60%)}
+.ai-card:hover::before{opacity:1}
+.kp .k:hover{background-image:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(122,162,255,.16),transparent 60%)}
 /* page-load bar + confetti */
 #fx-bar{position:fixed;top:0;left:0;height:3px;width:0;z-index:2000;background:linear-gradient(90deg,#22d3ee,#6366f1,#a855f7);box-shadow:0 0 12px rgba(99,102,241,.8);pointer-events:none}#fx-bar.go{animation:fxBar .8s ease-out forwards}
 #fx-conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3000}

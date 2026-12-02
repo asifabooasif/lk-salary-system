@@ -8,18 +8,33 @@
   const LOGO = `<div class="gl"><div class="glogo">👞</div><h2>Lanka Shoe</h2><div class="muted">Salary Management</div></div>`;
   const GSVG = '<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
 
+  /* time-of-day greeting in English, Sinhala or Tamil (choose in My Profile) */
+  const HELLO = { en: ['Good morning', 'Good afternoon', 'Good evening'], si: ['සුභ උදෑසනක්', 'සුභ දහවලක්', 'සුභ සන්ධ්‍යාවක්'], ta: ['காலை வணக்கம்', 'மதிய வணக்கம்', 'மாலை வணக்கம்'] };
+  E.hello = (name, lang) => {
+    let l = lang || (E.prefs && E.prefs.lang); if (!l) { try { l = (JSON.parse(localStorage.getItem('sal_prefs') || '{}') || {}).lang; } catch (e) { } } l = HELLO[l] ? l : 'en';
+    const h = new Date().getHours(), i = h < 12 ? 0 : h < 17 ? 1 : 2; return { text: HELLO[l][i], emoji: ['☀️', '🌤️', '🌙'][i], part: ['morning', 'afternoon', 'evening'][i] };
+  };
+
   E.gate = (state, msg) => {
     const g = gateEl(); g.style.display = 'flex'; E.$('app').style.display = 'none';
     const card = h => `<div class="gc">${LOGO}${h}</div>`;
     if (state === 'loading') g.innerHTML = card(`<div class="gsp"></div><p class="muted" style="text-align:center">${E.esc(msg || 'Loading…')}</p>`);
-    else if (state === 'signin') g.innerHTML = card(`
-      ${msg ? `<div class="gerr">${E.esc(msg)}</div>` : ''}
-      <button class="btn p gbig" data-a="gGoogle">${GSVG}&nbsp; Continue with Google</button>
-      <div class="gdiv"><span>or with email</span></div>
-      <div class="f"><input id="g_e" type="email" placeholder="Email address" autocomplete="username"></div>
-      <div class="f"><input id="g_p" type="password" placeholder="Password" autocomplete="current-password"></div>
-      <button class="btn p gbig" data-a="gEmail" style="margin-top:2px">Sign in</button>
-      <p style="text-align:center;margin-top:14px"><a href="#" data-a="gReset" class="lnk">Forgot password?</a></p>`);
+    else if (state === 'signin') {
+      const nm = localStorage.getItem('sal_last_name') || '', hi = E.hello(nm);
+      g.innerHTML = `<div class="gs"><section class="gs-hero"><div class="gs-brand"><span class="glogo">👞</span><b>Lanka Shoe</b></div>
+        <h1>${E.esc(hi.text)}${nm ? ',<br>' + E.esc(nm) : ''} <span class="gwave">${hi.emoji}</span></h1><p>Salary, loans and advances in one calm, private place.</p>
+        <ul class="gs-feat"><li><i>🔒</i><span><b>Private by design</b>Only you see your own pay</span></li><li><i>🤖</i><span><b>Your AI assistant</b>Ask about your salary any time</span></li><li><i>📱</i><span><b>Works like an app</b>Install it on your phone</span></li></ul></section>
+        <section class="gc"><div class="gh"><h3>${nm ? 'Welcome back' : 'Welcome'}</h3><p class="muted">Sign in to continue</p></div>
+        ${msg ? `<div class="gerr">${E.esc(msg)}</div>` : ''}
+        <button class="btn gbtn" data-a="gGoogle">${GSVG}<span>Continue with Google</span></button>
+        <div class="gdiv"><span>or use your email</span></div>
+        <label class="fl"><input id="g_e" type="email" placeholder=" " autocomplete="username" inputmode="email"><span>Email address</span></label>
+        <label class="fl"><input id="g_p" type="password" placeholder=" " autocomplete="current-password"><span>Password</span><button type="button" class="eye" data-a="gShowPw" aria-label="Show password">👁</button></label>
+        <div class="grow"><label class="rm"><input type="checkbox" id="g_r" checked> Remember my email</label><a href="#" data-a="gReset" class="lnk">Forgot password?</a></div>
+        <button class="btn p gbig" data-a="gEmail">Sign in</button>
+        <p class="gfoot">${nm ? `Not ${E.esc(nm)}? <a href="#" data-a="gForget" class="lnk">Use another account</a><br>` : ''}Need access? Ask your administrator.<br><span>🔒 Secured by Google Firebase</span></p></section></div>`;
+      const em = localStorage.getItem('sal_email'), ei = E.$('g_e'); if (em && ei) { ei.value = em; const pi = E.$('g_p'); if (pi && pi.focus) pi.focus(); }
+    }
     else if (state === 'denied') g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'This account has no access.')}</div><p class="muted" style="margin:10px 0 14px">Signed in as <b>${E.esc(E.auth.currentUser?.email || '')}</b>. Ask the administrator to add this email under Users &amp; Access.</p><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
     else if (state === 'verify') g.innerHTML = card(`<div class="gerr" style="background:#fef3c7;color:#92400e">Please verify your email address first.</div><p class="muted" style="margin:10px 0 14px">We need to confirm <b>${E.esc(E.auth.currentUser?.email || '')}</b> belongs to you. Tap the button, open the email we send, click the link, then come back and tap “I have verified”.</p><button class="btn p" data-a="gSendVerify" style="width:100%;margin-bottom:8px">Send verification email</button><button class="btn" data-a="gRecheck" style="width:100%;margin-bottom:8px">I have verified</button><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
     else g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'Something went wrong')}</div><button class="btn p" data-a="gRetry" style="width:100%;margin-top:12px">Try again</button>`);
@@ -40,8 +55,12 @@
   E.A.gEmail = async () => {
     const em = E.val('g_e'), pw = E.$('g_p').value;
     if (!em || !pw) return E.toast('Enter email and password', 'error');
+    try { if (E.$('g_r') && E.$('g_r').checked) localStorage.setItem('sal_email', em); else localStorage.removeItem('sal_email'); } catch (e) { }
     try { E.gate('loading', 'Signing in…'); await E.auth.signInWithEmailAndPassword(em, pw); } catch (e) { E.gate('signin', authErr(e)); }
   };
+  E.A.gShowPw = () => { const p = E.$('g_p'); if (!p) return; const show = p.type === 'password'; p.type = show ? 'text' : 'password'; };
+  E.A.gForget = ev => { if (ev && ev.preventDefault) ev.preventDefault(); localStorage.removeItem('sal_email'); localStorage.removeItem('sal_last_name'); E.gate('signin'); };
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && (e.target.id === 'g_e' || e.target.id === 'g_p')) { e.preventDefault(); E.A.gEmail(); } });
   E.A.gReset = async ev => {
     if (ev && ev.preventDefault) ev.preventDefault();
     const em = E.val('g_e') || prompt('Enter your email address:'); if (!em) return;

@@ -4,11 +4,11 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = path.join(__dirname, '..');
 const el = () => { const e = { style: {}, classList: { add() { }, remove() { }, toggle() { }, contains() { return false; } }, dataset: {}, innerHTML: '', textContent: '', value: '', children: [], appendChild() { }, insertBefore() { }, addEventListener() { }, setAttribute() { }, querySelectorAll() { return []; }, querySelector() { return el(); }, closest() { return null; }, contains() { return false; }, focus() { }, remove() { }, nextElementSibling: null }; return e; };
-const els = {}; const doc = { getElementById: id => els[id] || (els[id] = el()), addEventListener() { }, querySelector: () => el(), querySelectorAll: () => [], createElement: () => el(), body: el(), documentElement: { dataset: {} }, title: '', activeElement: null, hasFocus: () => true, hidden: false, styleSheets: [] };
+const els = {}; const doc = { getElementById: id => els[id] || (els[id] = el()), addEventListener() { }, querySelector: () => el(), querySelectorAll: () => [], createElement: () => el(), body: el(), documentElement: { dataset: {}, style: { setProperty() { }, removeProperty() { } }, classList: { add() { }, remove() { }, toggle() { } } }, title: '', activeElement: null, hasFocus: () => true, hidden: false, styleSheets: [] };
 const store = new Map(); let seq = 0;
 const FV = { delete: () => ({ _methodName: 'FieldValue.delete' }), serverTimestamp: () => ({ _methodName: 'serverTimestamp' }) };
 const ctx = { console, setTimeout, clearTimeout, setInterval() { }, Date, Math, JSON, Promise, Object, Array, Set, Map, Number, String, parseFloat, parseInt, isNaN, isFinite, Error, RegExp, Intl, encodeURIComponent, decodeURIComponent,
-  document: doc, localStorage: { getItem: () => null, setItem() { } }, navigator: { onLine: true }, location: { hash: '', protocol: 'https:' }, addEventListener() { }, scrollTo() { }, scrollY: 0, alert() { }, confirm: () => true, prompt: () => '', firebase: { firestore: { FieldValue: FV } }, crypto: { subtle: {} }, TextEncoder, Notification: undefined, URL, Blob };
+  document: doc, localStorage: { getItem: () => null, setItem() { } }, navigator: { onLine: true }, location: { hash: '', protocol: 'https:' }, addEventListener() { }, scrollTo() { }, scrollY: 0, innerWidth: 1280, innerHeight: 800, alert() { }, confirm: () => true, prompt: () => '', firebase: { firestore: { FieldValue: FV } }, crypto: { subtle: {} }, TextEncoder, Notification: undefined, URL, Blob };
 ctx.window = ctx; vm.createContext(ctx);
 const run = f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 ['js/core/config.js', 'js/core/utils.js', 'js/core/calc.js', 'js/core/store.js', 'js/core/security.js', 'js/core/auth.js', 'js/core/router.js'].forEach(run);
@@ -186,6 +186,21 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
     ok(/Estimated take-home/.test(E.aiAnswerMine('next month estimate')) && /help|Ask me/i.test(E.aiAnswerMine('help')), 'worker copilot: forecast + help');
     const other = E.D.workers.find(w => (w.email || '').toLowerCase() !== 'k@x.lk'); if (other) ok(!E.R.ai.fn('').includes(other.name) && !E.aiAnswerMine('balance of ' + other.name).includes(other.name), 'worker assistant never shows another worker');
     ok(/My AI Assistant/.test(E.R.dashboard.fn('')), 'viewer dashboard shows the assistant card'); }
+
+  /* 11 sign-in design, greetings, profile, floating AI, phone layer */
+  { E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Asif Ahmed' };
+    E.gate('signin'); const g = E.$('gate').innerHTML; ok(/Continue with Google/.test(g) && /id="g_e"/.test(g) && /id="g_p"/.test(g) && /Forgot password/.test(g) && /Remember my email/.test(g) && /gs-hero/.test(g), 'sign-in shows Google, email, password, remember, forgot, calm hero');
+    ok(/^(Good morning|Good afternoon|Good evening)$/.test(E.hello('x', 'en').text) && /[\u0D80-\u0DFF]/.test(E.hello('x', 'si').text) && /[\u0B80-\u0BFF]/.test(E.hello('x', 'ta').text), 'greeting works in English, Sinhala and Tamil');
+    E.setPref('accent', 'teal'); ok(E.prefs.accent === 'teal', 'preferences are stored'); E.setPref('accent', '');
+    const ph = E.R.profile.fn(''); ok(/Appearance/.test(ph) && /Account &amp; security/.test(ph) && /Greeting language/.test(ph) && /Calm mode/.test(ph), 'profile renders for admin');
+    ok(/Good (morning|afternoon|evening), Asif/.test(E.greetingBanner()), 'admin greeting uses the first name: ' + E.greetingBanner().slice(0, 120));
+    try { E.A.aiFab(); E.fabRefresh(); ok(true); } catch (e) { ok(false, 'floating AI: ' + e.message); }
+    E.A.prSet('lang|si'); ok(E.prefs.lang === 'si' && /[\u0D80-\u0DFF]/.test(E.greetingBanner()), 'greeting language preference applies'); E.A.prSet('lang|en');
+    E.role = 'viewer'; E.me = { email: 'k@x.lk', name: 'KAMAL PERERA' };
+    const wp = E.R.profile.fn(''); ok(/My work details/.test(wp) && /Contact &amp; bank/.test(wp) && /My numbers/.test(wp), 'worker profile shows work details, contact and numbers');
+    const gb = E.greetingBanner(); ok(/Hi /.test(gb) && /Kamal/.test(gb), 'worker greeting says Hi + first name: ' + gb.slice(0, 160));
+    const other = E.D.workers.find(w => (w.email || '').toLowerCase() !== 'k@x.lk'); if (other) ok(!wp.includes(other.name), 'worker profile never shows another worker');
+    E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Admin' }; }
 
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e.stack); process.exit(1); });

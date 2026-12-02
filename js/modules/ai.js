@@ -116,7 +116,7 @@
     if (w) { const m = mo || latest, s = ps.find(x => x.workerId === w.id && x.month === m); if (s) return `${E.esc(w.name)}, ${E.mlabel(m)}: net <b>${E.fmt(s.net)}</b> (basic ${E.fmt(s.basic)}, additions +${E.fmt(s.totalAdditions)}, deductions −${E.fmt(s.totalDeductions)}). Slip ${E.esc(s.slipNo)}.`; const any = ps.filter(x => x.workerId === w.id).sort((a, b) => b.month.localeCompare(a.month))[0]; return any ? `No paid slip for ${E.esc(w.name)} in ${E.mlabel(m)}. Latest is ${E.mlabel(any.month)}: net ${E.fmt(any.net)}.` : `${E.esc(w.name)} has no paid slips yet. Basic salary on file: ${E.fmt(w.salary)}.`; }
     return 'I did not understand that yet. Try: <i>who owes most</i>, <i>forecast next month</i>, <i>net salary of &lt;name&gt; last month</i>, or type <b>help</b>.';
   }
-  E.aiAnswer = answer;
+  E.aiAnswer = answer; E.aiWatch = watch;
   E.A.aiAsk = v => {
     const q = (v && v.length > 1 ? v : E.val('ai_q')); if (!q) return; const me = !E.can('editor'), fn = me ? answerMine : answer;
     st[me ? 'wm' : 'msgs'].push({ w: 'me', h: E.esc(q) }, { w: 'bot', typing: true }); E.go(true);
