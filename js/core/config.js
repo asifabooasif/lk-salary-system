@@ -12,6 +12,8 @@ window.ERP = {
       messagingSenderId: "855308990839",
       appId: "1:855308990839:web:8816b4a7fd95377e21c972"
     },
+    /* Web Push public key: Firebase console > Project settings > Cloud Messaging > Web Push certificates > Generate key pair. Paste it between the quotes (see docs/PUSH.md). */
+    vapidKey: '',
     /* live-listed collections (E.D.<name> is always an array of {id,...}) */
     cols: ['workers', 'additions', 'deductions', 'loans', 'advances', 'salarySlips', 'salaryComponents', 'departments', 'attendance'],
     /* single-document settings: <collection>/config (E.D.<name> is an object) */

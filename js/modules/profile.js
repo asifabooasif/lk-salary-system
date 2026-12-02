@@ -73,7 +73,7 @@
       <div class="f">Name I should greet you with<input id="pr_d" value="${E.esc(E.prefs.dispName || '')}" placeholder="${E.esc(cap((w && w.name) || E.me.name))}"></div><div class="bar" style="margin-bottom:10px"><button class="btn sm" data-a="prDisp">Save greeting name</button></div>
       <div class="bar"><button class="btn" data-a="pwReset">🔑 Send password reset email</button>${perm === 'default' ? '<button class="btn" data-a="askNotify">🔔 Allow notifications</button>' : ''}<button class="btn" data-a="pwaInstall">📲 Install as app</button><button class="btn" data-a="aiFab">🤖 Open AI assistant</button></div>
       <p class="muted" style="margin-top:10px">Version ${E.cfg.version}. Settings and photo are kept on this device only.</p><div class="bar"><button class="btn sm d" data-a="prReset">Clear this device's settings</button><button class="btn d" data-a="logout">Sign out</button></div></div>`;
-    return cover + `<div class="ai-grid pr-grid">${workerCard}${prefs}${sec}</div>`;
+    return cover + `<div class="ai-grid pr-grid">${workerCard}${E.pushCard ? E.pushCard() : ''}${prefs}${sec}</div>`;
   });
 
   /* ---------- Dashboard greeting banner ---------- */

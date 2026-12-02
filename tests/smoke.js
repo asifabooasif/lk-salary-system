@@ -202,5 +202,16 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
     const other = E.D.workers.find(w => (w.email || '').toLowerCase() !== 'k@x.lk'); if (other) ok(!wp.includes(other.name), 'worker profile never shows another worker');
     E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Admin' }; }
 
+  /* 12 push notifications: card, states, server files, rules */
+  { E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Admin' };
+    ok(['unsupported', 'needs-install', 'not-set-up', 'off', 'on', 'blocked'].includes(E.pushState()), 'push state is one of the known states: ' + E.pushState());
+    const c = E.pushCard(); ok(/Phone notifications/.test(c), 'push card renders'); ok(/Phone notifications/.test(E.R.profile.fn('')), 'profile page contains the push card');
+    ok(typeof E.A.pnEnable === 'function' && typeof E.A.pnTest === 'function' && typeof E.A.pnAnnounce === 'function' && typeof E.A.pnTog === 'function', 'push actions exist');
+    const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'); ok(/onBackgroundMessage/.test(sw) && /notificationclick/.test(sw) && /showNotification/.test(sw), 'service worker shows background pushes and handles taps');
+    ok(/firebase-messaging-compat/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')), 'messaging SDK is loaded');
+    const rules = fs.readFileSync(path.join(root, 'firebase/firestore.rules'), 'utf8'); ok(/match \/pushTokens\//.test(rules) && /match \/pushOutbox\//.test(rules), 'rules cover pushTokens and pushOutbox');
+    const fn = fs.readFileSync(path.join(root, 'firebase/functions/index.js'), 'utf8'); ok(['onSlipPaid', 'onLoan', 'onAdvance', 'onChat', 'onOutbox', 'dailyReminder'].every(n => fn.includes('exports.' + n)), 'server has all six notification triggers');
+    ok(JSON.parse(fs.readFileSync(path.join(root, 'firebase/firebase.json'), 'utf8')).functions.length === 1, 'firebase.json deploys the functions'); }
+
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e.stack); process.exit(1); });
