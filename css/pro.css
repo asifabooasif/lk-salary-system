@@ -89,3 +89,30 @@ html.standalone .top{padding-top:calc(env(safe-area-inset-top,0px) + 6px)}
 html.calm *,html.calm *::before,html.calm *::after,html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important}
 html.paused *,html.paused *::before,html.paused *::after{animation-play-state:paused!important}
 html.lite #gate::before,html.lite #gate::after,html.lite .main::before{display:none}
+
+/* ---------- welcome slides (before sign-in) ---------- */
+@keyframes fxShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+.ob{width:100%;max-width:440px;height:100dvh;margin:auto;display:flex;flex-direction:column;background:#fdfdff;position:relative;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.55)}
+@media(min-width:600px){.ob{height:min(780px,calc(100dvh - 32px));border-radius:34px}}
+.ob-stage{flex:1;position:relative;overflow:hidden;min-height:0;touch-action:pan-y}
+.ob-bg{position:absolute;inset:0;pointer-events:none}.ob-bg i{position:absolute;border-radius:50%;background:#62b4f7;opacity:.85;animation:fxFloat 4.4s ease-in-out infinite}
+.ob-track{display:flex;height:100%;transition:transform .55s var(--ease);will-change:transform}
+.ob-s{flex:0 0 100%;display:flex;align-items:center;justify-content:center;padding:30px 22px 10px;opacity:0;transform:scale(.92);transition:opacity .45s,transform .6s var(--ease)}.ob-s.on{opacity:1;transform:none}
+.ob-s svg{width:100%;max-width:360px;height:auto;max-height:100%;overflow:visible}
+.ob-float{animation:fxFloat 4.6s ease-in-out infinite}.ob-bob{animation:fxFloat 3.6s ease-in-out infinite}.ob-bob2{animation:fxFloat 4.2s ease-in-out .6s infinite reverse}
+.ob-card{background:var(--c,#68a9ee);color:#fff;border-radius:34px 34px 0 0;padding:34px 26px calc(22px + env(safe-area-inset-bottom,0px));transition:background .6s;box-shadow:0 -22px 44px -34px rgba(40,90,170,.6)}
+.ob-txt{text-align:center;min-height:148px;animation:fxUp .5s var(--ease) both}.ob-txt h2{font-size:24px;line-height:1.25;font-weight:600;margin-bottom:12px;letter-spacing:-.2px}.ob-txt p{font-size:14.5px;line-height:1.65;opacity:.94;max-width:340px;margin:0 auto}
+.ob-nav{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.ob-b{color:#fff;font-weight:600;font-size:15px;min-width:96px;min-height:46px;text-align:left;background:transparent}.ob-b:last-child{text-align:right}.ob-b:hover{opacity:.85}
+.ob-dots{display:flex;gap:9px;align-items:center}.ob-dots button{width:9px;height:9px;min-height:0;border-radius:50%;background:rgba(255,255,255,.45);transition:all .3s var(--ease)}.ob-dots button.on{width:15px;height:15px;background:#fff}
+/* sign-in polish */
+.gh{display:flex;align-items:center;gap:12px}.gav{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:19px;flex:none;box-shadow:0 8px 18px -8px rgba(0,0,0,.4)}
+.gc.shake{animation:fxShake .45s}.gc.busy .gbig{pointer-events:none;opacity:.9}.gc.busy .gbig::before{content:"";display:inline-block;width:17px;height:17px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:fxSpin .7s linear infinite;margin-right:9px;vertical-align:-3px}
+.gc.busy .gbtn{opacity:.6;pointer-events:none}.gcaps{margin:-6px 2px 10px;font-size:11.5px;color:#b45309;font-weight:600}
+/* keyboard users + very small phones */
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px;border-radius:8px}.fl input:focus-visible{outline:none}
+@media(max-width:380px){.gs .gc{padding:20px 16px 24px}.ob-txt h2{font-size:21px}.ob-txt{min-height:140px}}
+@media(prefers-contrast:more){:root{--bd:#64748b}}
+/* app updates, smooth page changes */
+.upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:5000;display:flex;gap:10px;align-items:center;padding:9px 10px 9px 16px;border-radius:99px;background:#0f1b33;color:#fff;font-size:13px;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);animation:fxPop .4s var(--ease) both}.upd button{padding:7px 14px;border-radius:99px;background:#fff;color:#0f1b33;font-weight:700;min-height:0}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}

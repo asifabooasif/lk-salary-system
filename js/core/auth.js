@@ -24,16 +24,16 @@
       g.innerHTML = `<div class="gs"><section class="gs-hero"><div class="gs-brand"><span class="glogo">👞</span><b>Lanka Shoe</b></div>
         <h1>${E.esc(hi.text)}${nm ? ',<br>' + E.esc(nm) : ''} <span class="gwave">${hi.emoji}</span></h1><p>Salary, loans and advances in one calm, private place.</p>
         <ul class="gs-feat"><li><i>🔒</i><span><b>Private by design</b>Only you see your own pay</span></li><li><i>🤖</i><span><b>Your AI assistant</b>Ask about your salary any time</span></li><li><i>📱</i><span><b>Works like an app</b>Install it on your phone</span></li></ul></section>
-        <section class="gc"><div class="gh"><h3>${nm ? 'Welcome back' : 'Welcome'}</h3><p class="muted">Sign in to continue</p></div>
-        ${msg ? `<div class="gerr">${E.esc(msg)}</div>` : ''}
+        <section class="gc"><div class="gh">${nm ? `<span class="gav" style="background:linear-gradient(135deg,hsl(${hue(nm)} 70% 52%),hsl(${(hue(nm) + 50) % 360} 70% 42%))">${E.esc(nm.charAt(0).toUpperCase())}</span>` : ''}<div><h3>${nm ? 'Welcome back' : 'Welcome'}</h3><p class="muted">Sign in to continue</p></div></div>
+        ${navigator.onLine === false ? '<div class="gerr">📴 You are offline. Connect to the internet to sign in.</div>' : ''}<div class="gerr" id="g_err" role="alert"${msg ? '' : ' style="display:none"'}>${E.esc(msg || '')}</div>
         <button class="btn gbtn" data-a="gGoogle">${GSVG}<span>Continue with Google</span></button>
         <div class="gdiv"><span>or use your email</span></div>
-        <label class="fl"><input id="g_e" type="email" placeholder=" " autocomplete="username" inputmode="email"><span>Email address</span></label>
-        <label class="fl"><input id="g_p" type="password" placeholder=" " autocomplete="current-password"><span>Password</span><button type="button" class="eye" data-a="gShowPw" aria-label="Show password">👁</button></label>
+        <label class="fl"><input id="g_e" type="email" placeholder=" " autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><span>Email address</span></label>
+        <label class="fl"><input id="g_p" type="password" placeholder=" " autocomplete="current-password" enterkeyhint="go"><span>Password</span><button type="button" class="eye" data-a="gShowPw" aria-label="Show password">👁</button></label><div class="gcaps" id="g_caps" style="display:none">⇪ Caps Lock is on</div>
         <div class="grow"><label class="rm"><input type="checkbox" id="g_r" checked> Remember my email</label><a href="#" data-a="gReset" class="lnk">Forgot password?</a></div>
         <button class="btn p gbig" data-a="gEmail">Sign in</button>
-        <p class="gfoot">${nm ? `Not ${E.esc(nm)}? <a href="#" data-a="gForget" class="lnk">Use another account</a><br>` : ''}Need access? Ask your administrator.<br><span>🔒 Secured by Google Firebase</span></p></section></div>`;
-      const em = localStorage.getItem('sal_email'), ei = E.$('g_e'); if (em && ei) { ei.value = em; const pi = E.$('g_p'); if (pi && pi.focus) pi.focus(); }
+        <p class="gfoot">${nm ? `Not ${E.esc(nm)}? <a href="#" data-a="gForget" class="lnk">Use another account</a><br>` : ''}Need access? Ask your administrator.<br><a href="#" data-a="gTour" class="lnk">✨ Take the tour</a><br><span>🔒 Secured by Google Firebase</span></p></section></div>`;
+      const em = localStorage.getItem('sal_email'), ei = E.$('g_e'), fine = !(window.matchMedia && matchMedia('(pointer:coarse)').matches); if (em && ei) { ei.value = em; const pi = E.$('g_p'); if (fine && pi && pi.focus) pi.focus(); } else if (fine && ei && ei.focus) ei.focus();
     }
     else if (state === 'denied') g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'This account has no access.')}</div><p class="muted" style="margin:10px 0 14px">Signed in as <b>${E.esc(E.auth.currentUser?.email || '')}</b>. Ask the administrator to add this email under Users &amp; Access.</p><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
     else if (state === 'verify') g.innerHTML = card(`<div class="gerr" style="background:#fef3c7;color:#92400e">Please verify your email address first.</div><p class="muted" style="margin:10px 0 14px">We need to confirm <b>${E.esc(E.auth.currentUser?.email || '')}</b> belongs to you. Tap the button, open the email we send, click the link, then come back and tap “I have verified”.</p><button class="btn p" data-a="gSendVerify" style="width:100%;margin-bottom:8px">Send verification email</button><button class="btn" data-a="gRecheck" style="width:100%;margin-bottom:8px">I have verified</button><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
@@ -47,20 +47,29 @@
     'auth/invalid-email': 'That email address is not valid.', 'auth/too-many-requests': 'Too many attempts. Wait a few minutes or reset your password.', 'auth/user-disabled': 'This account has been disabled.'
   }[e.code] || e.message);
 
+  const hue = x => { let h = 0; for (const c of String(x)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  /* sign-in feedback without redrawing the form: spinner on the button, inline red message, a little shake */
+  const busy = on => { const c = document.querySelector('#gate .gc'); if (c) c.classList.toggle('busy', on); ['g_e', 'g_p'].forEach(id => { const x = E.$(id); if (x) x.disabled = on; }); };
+  const fail = m => { busy(false); const e = E.$('g_err'), c = document.querySelector('#gate .gc'); if (!e) return E.gate('signin', m); e.textContent = m; e.style.display = ''; if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } };
   E.A.gGoogle = async () => {
-    const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    if (navigator.onLine === false) return fail('You are offline. Connect to the internet to sign in.');
+    busy(true); const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
     try { await E.auth.signInWithPopup(p); }
-    catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { try { await E.auth.signInWithRedirect(p); return; } catch (e2) { e = e2; } } E.gate('signin', authErr(e)); }
+    catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { try { await E.auth.signInWithRedirect(p); return; } catch (e2) { e = e2; } } if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return busy(false); fail(authErr(e)); }
   };
   E.A.gEmail = async () => {
-    const em = E.val('g_e'), pw = E.$('g_p').value;
-    if (!em || !pw) return E.toast('Enter email and password', 'error');
+    const em = (E.val('g_e') || '').toLowerCase(), pw = (E.$('g_p') || {}).value || '';
+    if (!em) { const x = E.$('g_e'); if (x && x.focus) x.focus(); return fail('Enter your email address'); }
+    if (!/^\S+@\S+\.\S+$/.test(em)) return fail('That email address does not look right');
+    if (!pw) { const x = E.$('g_p'); if (x && x.focus) x.focus(); return fail('Enter your password'); }
+    if (navigator.onLine === false) return fail('You are offline. Connect to the internet to sign in.');
     try { if (E.$('g_r') && E.$('g_r').checked) localStorage.setItem('sal_email', em); else localStorage.removeItem('sal_email'); } catch (e) { }
-    try { E.gate('loading', 'Signing in…'); await E.auth.signInWithEmailAndPassword(em, pw); } catch (e) { E.gate('signin', authErr(e)); }
+    busy(true); try { await E.auth.signInWithEmailAndPassword(em, pw); } catch (e) { fail(authErr(e)); const x = E.$('g_p'); if (x && x.select) { x.select(); } }
   };
   E.A.gShowPw = () => { const p = E.$('g_p'); if (!p) return; const show = p.type === 'password'; p.type = show ? 'text' : 'password'; };
   E.A.gForget = ev => { if (ev && ev.preventDefault) ev.preventDefault(); localStorage.removeItem('sal_email'); localStorage.removeItem('sal_last_name'); E.gate('signin'); };
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && (e.target.id === 'g_e' || e.target.id === 'g_p')) { e.preventDefault(); E.A.gEmail(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && (e.target.id === 'g_e' || e.target.id === 'g_p')) { e.preventDefault(); const p = E.$('g_p'); if (e.target.id === 'g_e' && p && !p.value && p.focus) p.focus(); else E.A.gEmail(); } });
+  ['keydown', 'keyup'].forEach(t => document.addEventListener(t, e => { if (e.target && e.target.id === 'g_p' && e.getModifierState) { const c = E.$('g_caps'); if (c) c.style.display = e.getModifierState('CapsLock') ? '' : 'none'; } }));
   E.A.gReset = async ev => {
     if (ev && ev.preventDefault) ev.preventDefault();
     const em = E.val('g_e') || prompt('Enter your email address:'); if (!em) return;
@@ -69,19 +78,7 @@
   E.A.gSendVerify = async () => { try { await E.auth.currentUser.sendEmailVerification(); E.toast('Verification email sent', 'success'); } catch (e) { E.toast(authErr(e), 'error'); } };
   E.A.gRecheck = async () => { try { await E.auth.currentUser.reload(); await E.auth.currentUser.getIdToken(true); if (E.auth.currentUser.emailVerified) return resolveAccess(E.auth.currentUser); E.toast('Not verified yet', 'error'); } catch (e) { E.toast(authErr(e), 'error'); } };
   E.A.gRetry = () => location.reload();
-  E.A.logout = async () => { E.stopData(); try { await E.auth.signOut(); } catch (e) { } location.hash = ''; location.reload(); };
-
-  /* every sign-in is written to the Activity Log (type "auth") for ALL roles, so admins can see who logged in, when, from what device.
-     Once per browser session, so a page reload does not count as a new login. */
-  function logSignIn(u, isDef) {
-    try {
-      const k = 'sal_login_' + u.uid; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
-      const ua = navigator.userAgent || '', os = (/Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Unknown device'),
-        br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser',
-        via = (u.providerData && u.providerData[0] && u.providerData[0].providerId === 'google.com') ? 'Google' : 'Email & password';
-      E.log('Signed in', 'auth', via + ' · ' + os + ' · ' + br, null, { role: E.role });
-    } catch (e) { /* never block sign-in */ }
-  }
+  E.A.logout = async () => { try { sessionStorage.removeItem('sal_li'); if (E.me && E.me.email) await Promise.race([E.log('Signed out', 'auth', E.role), new Promise(r => setTimeout(r, 900))]); } catch (e) { } E.stopData(); try { await E.auth.signOut(); } catch (e) { } location.hash = ''; location.reload(); };
 
   let roleWatch = null, started = false;
   async function resolveAccess(u) {
@@ -98,7 +95,6 @@
     try { await E.fs.collection(E.cfg.usersCol).doc(email).set(isDef && !doc ? { email, role: 'admin', active: true, name: E.me.name, lastLoginAt: new Date().toISOString(), addedBy: 'system' } : { lastLoginAt: new Date().toISOString() }, { merge: true }); } catch (e) { /* not critical */ }
     if (started) return;
     started = true;
-    logSignIn(u, isDef);
     /* live watch: if an admin removes or suspends this person, they are signed out at once */
     if (roleWatch) roleWatch();
     roleWatch = E.fs.collection(E.cfg.usersCol).doc(email).onSnapshot(s => {
@@ -111,6 +107,7 @@
     try { await E.startData(); } catch (e) { return E.gate('error', E.explain(e)); }
     for (const b of E.boots) { try { await b(); } catch (e) { console.error('boot', e); } }
     gateEl().style.display = 'none'; E.$('app').style.display = '';
+    E.logSignIn(u);
     E.$('acctBtn').textContent = (E.me.name || '?').charAt(0).toUpperCase();
     E.go();
   }
@@ -123,6 +120,10 @@
     E.auth.onAuthStateChanged(u => { if (!u) { started = false; E.gate('signin'); return; } resolveAccess(u).catch(e => E.gate('error', E.explain(e))); });
     E.auth.getRedirectResult().catch(e => E.gate('signin', authErr(e)));
   };
+
+  /* sign-in / sign-out go into the Activity Log: who, which role, Google or e-mail, and the device */
+  const deviceInfo = () => { const u = navigator.userAgent || '', os = /android/i.test(u) ? 'Android' : /iphone/i.test(u) ? 'iPhone' : /ipad/i.test(u) ? 'iPad' : /windows/i.test(u) ? 'Windows' : /mac/i.test(u) ? 'Mac' : /linux/i.test(u) ? 'Linux' : 'Device', br = /edg\//i.test(u) ? 'Edge' : /opr\/|opera/i.test(u) ? 'Opera' : /firefox|fxios/i.test(u) ? 'Firefox' : /chrome|crios/i.test(u) ? 'Chrome' : /safari/i.test(u) ? 'Safari' : 'Browser', app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? ' (installed app)' : ''; return os + ' · ' + br + app; };
+  E.logSignIn = u => { try { if (sessionStorage.getItem('sal_li')) return; sessionStorage.setItem('sal_li', '1'); const pid = ((u && u.providerData) || [])[0]; E.log('Signed in', 'auth', [E.role, pid && pid.providerId === 'google.com' ? 'Google' : 'E-mail & password', deviceInfo()].join(' · ')); } catch (e) { } };
 
   /* account menu (top right) */
   E.A.acctMenu = () => {

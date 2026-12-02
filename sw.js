@@ -1,7 +1,7 @@
 /* Offline shell: pages and libraries are cached; Firestore keeps its own offline copy of the data. Network first, cache as fallback. */
-const V = 'lk-salary-v6';
+const V = 'lk-salary-v7';
 const LOCAL = ['./', 'index.html', 'manifest.json', 'css/theme.css', 'css/mobile.css', 'css/fx.css', 'css/pro.css', 'icons/icon.svg', 'js/core/config.js', 'js/core/utils.js', 'js/core/calc.js', 'js/core/store.js', 'js/core/security.js', 'js/core/auth.js', 'js/core/router.js',
-  ...['dashboard', 'workers', 'attendance', 'ledger', 'payrun', 'slipdoc', 'payslip', 'slips', 'loans', 'ai', 'close', 'chat', 'reports', 'components', 'design', 'settings', 'messaging', 'users', 'timeline', 'datatools', 'guide'].map(n => 'js/modules/' + n + '.js'), 'js/modules/fx.js', 'js/modules/install.js', 'js/modules/profile.js', 'js/modules/push.js', 'js/modules/aifab.js', 'js/modules/phone.js', 'js/mobile.js', 'js/app.js'];
+  ...['dashboard', 'workers', 'attendance', 'ledger', 'payrun', 'slipdoc', 'payslip', 'slips', 'loans', 'ai', 'close', 'chat', 'reports', 'components', 'design', 'settings', 'messaging', 'users', 'timeline', 'datatools', 'guide'].map(n => 'js/modules/' + n + '.js'), 'js/modules/fx.js', 'js/modules/install.js', 'js/modules/profile.js', 'js/modules/onboard.js', 'js/modules/polish.js', 'js/modules/push.js', 'js/modules/aifab.js', 'js/modules/phone.js', 'js/mobile.js', 'js/app.js'];
 const CDN = ['gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'cdn.emailjs.com'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(LOCAL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

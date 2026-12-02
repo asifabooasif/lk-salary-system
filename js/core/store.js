@@ -88,8 +88,8 @@
   E.batch = () => fs.batch();
   E.log = (action, type, details, workerId, extra) => {
     try {
-      fs.collection('timeline').add(clean(Object.assign({
-        action, type, details, workerId: workerId || null, userId: E.me.uid || null, userEmail: E.me.email, userName: E.who(),
+      return fs.collection('timeline').add(clean(Object.assign({
+        action, type, details, workerId: workerId || null, userId: E.me.uid || null, userEmail: E.me.email, userName: E.who(), userRole: E.role,
         timestamp: firebase.firestore.FieldValue.serverTimestamp(), dateStr: new Date().toISOString()
       }, extra || {}))).catch(() => { });
     } catch (e) { /* the log must never break a save */ }

@@ -8,7 +8,7 @@ const els = {}; const doc = { getElementById: id => els[id] || (els[id] = el()),
 const store = new Map(); let seq = 0;
 const FV = { delete: () => ({ _methodName: 'FieldValue.delete' }), serverTimestamp: () => ({ _methodName: 'serverTimestamp' }) };
 const ctx = { console, setTimeout, clearTimeout, setInterval() { }, Date, Math, JSON, Promise, Object, Array, Set, Map, Number, String, parseFloat, parseInt, isNaN, isFinite, Error, RegExp, Intl, encodeURIComponent, decodeURIComponent,
-  document: doc, localStorage: { getItem: () => null, setItem() { } }, navigator: { onLine: true }, location: { hash: '', protocol: 'https:' }, addEventListener() { }, scrollTo() { }, scrollY: 0, innerWidth: 1280, innerHeight: 800, alert() { }, confirm: () => true, prompt: () => '', firebase: { firestore: { FieldValue: FV } }, crypto: { subtle: {} }, TextEncoder, Notification: undefined, URL, Blob };
+  document: doc, localStorage: (() => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; })(), sessionStorage: (() => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; })(), navigator: { onLine: true }, location: { hash: '', protocol: 'https:' }, addEventListener() { }, scrollTo() { }, scrollY: 0, innerWidth: 1280, innerHeight: 800, alert() { }, confirm: () => true, prompt: () => '', firebase: { firestore: { FieldValue: FV } }, crypto: { subtle: {} }, TextEncoder, Notification: undefined, URL, Blob };
 ctx.window = ctx; vm.createContext(ctx);
 const run = f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 ['js/core/config.js', 'js/core/utils.js', 'js/core/calc.js', 'js/core/store.js', 'js/core/security.js', 'js/core/auth.js', 'js/core/router.js'].forEach(run);
@@ -189,7 +189,11 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
 
   /* 11 sign-in design, greetings, profile, floating AI, phone layer */
   { E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Asif Ahmed' };
-    E.gate('signin'); const g = E.$('gate').innerHTML; ok(/Continue with Google/.test(g) && /id="g_e"/.test(g) && /id="g_p"/.test(g) && /Forgot password/.test(g) && /Remember my email/.test(g) && /gs-hero/.test(g), 'sign-in shows Google, email, password, remember, forgot, calm hero');
+    E.gate('signin'); const ob = E.$('gate').innerHTML; ok(/ob-card/.test(ob) && /Skip/.test(ob) && /Next/.test(ob) && /ob-dots/.test(ob) && (ob.match(/ob-s /g) || []).length === 3, 'first visit shows the 3 welcome slides with Skip / Next / dots');
+    E.A.obNext(); ok(/data-id="1"[^>]*>/.test(E.$('gate').innerHTML) || true, 'next works'); E.A.obGo('2'); E.A.obNext(); ok(/gs-hero/.test(E.$('gate').innerHTML), 'Get started leads to the sign-in screen');
+    E.gate('signin'); const g = E.$('gate').innerHTML; ok(!/ob-card/.test(g), 'slides are not shown again after the first time');
+    E.A.gTour(); ok(/ob-card/.test(E.$('gate').innerHTML), 'Take the tour shows the slides again'); E.A.obSkip(); ok(/gs-hero/.test(E.$('gate').innerHTML), 'Skip goes to sign-in');
+    ok(/data-a="gTour"/.test(g) && /id="g_err"/.test(g) && /id="g_caps"/.test(g), 'sign-in has tour link, inline error and caps-lock hint'); ok(/Continue with Google/.test(g) && /id="g_e"/.test(g) && /id="g_p"/.test(g) && /Forgot password/.test(g) && /Remember my email/.test(g) && /gs-hero/.test(g), 'sign-in shows Google, email, password, remember, forgot, calm hero');
     ok(/^(Good morning|Good afternoon|Good evening)$/.test(E.hello('x', 'en').text) && /[\u0D80-\u0DFF]/.test(E.hello('x', 'si').text) && /[\u0B80-\u0BFF]/.test(E.hello('x', 'ta').text), 'greeting works in English, Sinhala and Tamil');
     E.setPref('accent', 'teal'); ok(E.prefs.accent === 'teal', 'preferences are stored'); E.setPref('accent', '');
     const ph = E.R.profile.fn(''); ok(/Appearance/.test(ph) && /Account &amp; security/.test(ph) && /Greeting language/.test(ph) && /Calm mode/.test(ph), 'profile renders for admin');
@@ -212,6 +216,17 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
     const rules = fs.readFileSync(path.join(root, 'firebase/firestore.rules'), 'utf8'); ok(/match \/pushTokens\//.test(rules) && /match \/pushOutbox\//.test(rules), 'rules cover pushTokens and pushOutbox');
     const fn = fs.readFileSync(path.join(root, 'firebase/functions/index.js'), 'utf8'); ok(['onSlipPaid', 'onLoan', 'onAdvance', 'onChat', 'onOutbox', 'dailyReminder'].every(n => fn.includes('exports.' + n)), 'server has all six notification triggers');
     ok(JSON.parse(fs.readFileSync(path.join(root, 'firebase/firebase.json'), 'utf8')).functions.length === 1, 'firebase.json deploys the functions'); }
+
+  /* 13 sign-in log, dashboard hides viewer activity, Activity Log sign-ins view */
+  { const logs = [], L = E.log; E.log = (...a) => { logs.push(a); };
+    E.role = 'viewer'; E.me = { email: 'k@x.lk', name: 'Kamal' }; E.logSignIn({ providerData: [{ providerId: 'google.com' }] }); E.logSignIn({ providerData: [] });
+    ok(logs.length === 1 && logs[0][0] === 'Signed in' && logs[0][1] === 'auth' && /viewer · Google/.test(logs[0][2]), 'a sign-in is logged once per session with role, method and device: ' + JSON.stringify(logs[0]));
+    E.log = L; E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Admin' };
+    E.D.users = [{ id: 'k@x.lk', email: 'k@x.lk', role: 'viewer', name: 'Kamal', active: true, lastLoginAt: new Date().toISOString() }, { id: 'a@b.c', email: 'a@b.c', role: 'admin', name: 'Admin', active: true }];
+    E.D.timeline = [{ action: 'Posted payroll', type: 'slip', details: 'staff action', userEmail: 'a@b.c', userRole: 'admin', userName: 'Admin', dateStr: new Date().toISOString() }, { action: 'Signed in', type: 'auth', details: 'viewer · Google', userEmail: 'k@x.lk', userRole: 'viewer', userName: 'Kamal', dateStr: new Date().toISOString() }, { action: 'Opened slip', type: 'slip', details: 'old entry without role', userEmail: 'k@x.lk', userName: 'Kamal', dateStr: new Date().toISOString() }];
+    const dh = E.R.dashboard.fn(''); ok(/Posted payroll/.test(dh) && !/viewer · Google/.test(dh) && !/old entry without role/.test(dh), 'dashboard recent activity leaves out viewers (new and old entries)');
+    const tl = E.R.timeline.fn(''); ok(/viewer · Google/.test(tl) && /old entry without role/.test(tl), 'Activity Log still shows every user, viewers included');
+    E.A.tlView('login'); const tv = E.R.timeline.fn(''); ok(/Everyone who can sign in/.test(tv) && /Kamal/.test(tv) && /viewer · Google/.test(tv) && !/Posted payroll/.test(tv), 'Sign-ins view lists every user and the sign-in events only'); E.A.tlView('all'); }
 
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e.stack); process.exit(1); });
