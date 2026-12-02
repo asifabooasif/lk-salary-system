@@ -71,6 +71,18 @@
   E.A.gRetry = () => location.reload();
   E.A.logout = async () => { E.stopData(); try { await E.auth.signOut(); } catch (e) { } location.hash = ''; location.reload(); };
 
+  /* every sign-in is written to the Activity Log (type "auth") for ALL roles, so admins can see who logged in, when, from what device.
+     Once per browser session, so a page reload does not count as a new login. */
+  function logSignIn(u, isDef) {
+    try {
+      const k = 'sal_login_' + u.uid; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+      const ua = navigator.userAgent || '', os = (/Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Unknown device'),
+        br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser',
+        via = (u.providerData && u.providerData[0] && u.providerData[0].providerId === 'google.com') ? 'Google' : 'Email & password';
+      E.log('Signed in', 'auth', via + ' · ' + os + ' · ' + br, null, { role: E.role });
+    } catch (e) { /* never block sign-in */ }
+  }
+
   let roleWatch = null, started = false;
   async function resolveAccess(u) {
     const email = (u.email || '').toLowerCase(), isDef = email === E.cfg.defaultAdmin.toLowerCase();
@@ -86,6 +98,7 @@
     try { await E.fs.collection(E.cfg.usersCol).doc(email).set(isDef && !doc ? { email, role: 'admin', active: true, name: E.me.name, lastLoginAt: new Date().toISOString(), addedBy: 'system' } : { lastLoginAt: new Date().toISOString() }, { merge: true }); } catch (e) { /* not critical */ }
     if (started) return;
     started = true;
+    logSignIn(u, isDef);
     /* live watch: if an admin removes or suspends this person, they are signed out at once */
     if (roleWatch) roleWatch();
     roleWatch = E.fs.collection(E.cfg.usersCol).doc(email).onSnapshot(s => {

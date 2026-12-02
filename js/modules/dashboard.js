@@ -21,7 +21,9 @@
     if (E.can('editor') && drafts) alerts.push(`<div class="ban">📝 ${drafts} draft slip(s) are waiting to be finalised.</div>`);
     const ending = loans.concat(advs).filter(x => x.installment > 0 && Math.ceil((x.remaining || 0) / x.installment) <= 2);
     if (E.can('editor') && ending.length) alerts.push(`<div class="ban g">✅ ${ending.length} loan/advance balance(s) will finish within 2 months.</div>`);
-    const recent = E.can('admin') ? (E.D.timeline || []).slice(0, 8) : [];
+    const viewerMail = new Set((E.D.users || []).filter(u => (u.role || 'viewer') === 'viewer').map(u => (u.email || u.id || '').toLowerCase()));
+    /* admin only; sign-ins and anything done by a viewer account are kept off the dashboard (they live in Activity Log) */
+    const recent = E.can('admin') ? (E.D.timeline || []).filter(a => a.type !== 'auth' && a.role !== 'viewer' && !viewerMail.has((a.userEmail || '').toLowerCase())).slice(0, 8) : [];
     E.post.push(draw);
     return `${alerts.join('')}
     <div class="bar"><b>Period</b><select data-hook="dash" id="d_y">${E.yearOpts(st.y)}</select><select data-hook="dash" id="d_m">${E.monthOpts(st.m)}</select></div>
