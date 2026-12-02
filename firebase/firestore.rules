@@ -63,5 +63,15 @@ service cloud.firestore {
       allow create: if isUser() && request.resource.data.senderEmail == mail();
       allow delete: if isAdmin();
     }
+    // push notifications: a device token belongs to the person who registered it; requests to send go through pushOutbox and the server (Cloud Functions) does the sending
+    match /pushTokens/{d} {
+      allow create, update: if isUser() && request.resource.data.email == mail();
+      allow read, delete: if isUser() && (resource.data.email == mail() || isAdmin());
+    }
+    match /pushOutbox/{d} {
+      allow create: if isUser() && request.resource.data.by == mail()
+        && ((request.resource.data.type == 'test' && request.resource.data.toEmail == mail()) || (request.resource.data.type == 'announce' && isEditor()));
+      allow read: if isEditor();
+    }
   }
 }
