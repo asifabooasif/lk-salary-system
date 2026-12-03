@@ -15,7 +15,26 @@
     const h = new Date().getHours(), i = h < 12 ? 0 : h < 17 ? 1 : 2; return { text: HELLO[l][i], emoji: ['☀️', '🌤️', '🌙'][i], part: ['morning', 'afternoon', 'evening'][i] };
   };
 
+  /* ---------- smooth sign-in: tick on the button, welcome splash while the data loads, then the app fades in ---------- */
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const still = () => { try { const c = document.documentElement.classList; return (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || c.contains('calm') || c.contains('lite'); } catch (e) { return false; } };
+  const cap1 = x => { x = String(x || '').trim().split(/\s+/)[0].toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
+  let wlState = null;
+  E.welcomeShow = name => {
+    const g = gateEl(); g.style.display = 'flex'; E.$('app').style.display = 'none';
+    let fresh = false; try { fresh = sessionStorage.getItem('sal_fresh') === '1'; sessionStorage.removeItem('sal_fresh'); } catch (e) { }
+    const nm = cap1(name) || localStorage.getItem('sal_last_name') || '', hi = E.hello(nm), fl = E.festLine ? E.festLine().replace(/^ · /, '') : '', min = still() ? 0 : fresh ? 1500 : 650;
+    g.innerHTML = `<div class="wl" style="--wl:${(min || 600) / 1000 + .2}s" role="status"><div class="wl-orb"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="wl-bg" cx="50" cy="50" r="44"/><circle class="wl-fg" cx="50" cy="50" r="44"/><path class="wl-tick" d="M31 52l14 14 26-30"/></svg></div><h2 id="wl_h">${E.esc(hi.text)}${nm ? ', ' + E.esc(nm) : ''} ${hi.emoji}</h2><p id="wl_p">${E.esc(fl || 'Getting your workspace ready…')}</p><div class="wl-bar"><i></i></div></div>`;
+    wlState = { t: Date.now(), min };
+  };
+  E.welcomeName = name => { const h = E.$('wl_h'); if (h && name) { const hi = E.hello(name); h.textContent = hi.text + ', ' + name + ' ' + hi.emoji; } };
+  E.welcomeDone = async () => {
+    if (!wlState) return; const left = wlState.min - (Date.now() - wlState.t); if (left > 0) await sleep(left);
+    const g = gateEl(); if (!still()) { g.classList.add('wl-out'); await sleep(380); } g.classList.remove('wl-out'); wlState = null;
+  };
+
   E.gate = (state, msg) => {
+    wlState = null;
     const g = gateEl(); g.style.display = 'flex'; E.$('app').style.display = 'none';
     const card = h => `<div class="gc">${LOGO}${h}</div>`;
     if (state === 'loading') g.innerHTML = card(`<div class="gsp"></div><p class="muted" style="text-align:center">${E.esc(msg || 'Loading…')}</p>`);
@@ -51,7 +70,7 @@
   const hue = x => { let h = 0; for (const c of String(x)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   /* sign-in feedback without redrawing the form: spinner on the button, inline red message, a little shake */
   const busy = on => { const c = document.querySelector('#gate .gc'); if (c) c.classList.toggle('busy', on); ['g_e', 'g_p'].forEach(id => { const x = E.$(id); if (x) x.disabled = on; }); };
-  const fail = m => { busy(false); const e = E.$('g_err'), c = document.querySelector('#gate .gc'); if (!e) return E.gate('signin', m); e.textContent = m; e.style.display = ''; if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } };
+  const fail = m => { try { sessionStorage.removeItem('sal_fresh'); } catch (e) { } busy(false); const e = E.$('g_err'), c = document.querySelector('#gate .gc'); if (!e) return E.gate('signin', m); e.textContent = m; e.style.display = ''; if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } };
   /* repeated wrong passwords lock the form for a while (30 s, then 1, 2, 5 minutes). Firebase also rate-limits on its side. */
   const LOCK = 'sal_lock', lockInfo = () => { try { const o = JSON.parse(localStorage.getItem(LOCK) || '{}'); return { n: o.n || 0, until: o.until || 0 }; } catch (e) { return { n: 0, until: 0 }; } };
   const lockLeft = () => Math.max(0, Math.ceil((lockInfo().until - Date.now()) / 1000));
@@ -62,6 +81,7 @@
   E.authLock = { left: lockLeft, strike, clear: clearStrikes };
   E.A.gGoogle = async () => {
     if (navigator.onLine === false) return fail('You are offline. Connect to the internet to sign in.');
+    try { sessionStorage.setItem('sal_fresh', '1'); } catch (e) { }
     busy(true); const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
     try { await E.auth.signInWithPopup(p); }
     catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { try { await E.auth.signInWithRedirect(p); return; } catch (e2) { e = e2; } } if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return busy(false); fail(authErr(e)); }
@@ -74,6 +94,7 @@
     if (navigator.onLine === false) return fail('You are offline. Connect to the internet to sign in.');
     try { if (E.$('g_r') && E.$('g_r').checked) localStorage.setItem('sal_email', em); else localStorage.removeItem('sal_email'); } catch (e) { }
     if (lockLeft() > 0) return lockUi();
+    try { sessionStorage.setItem('sal_fresh', '1'); } catch (e) { }
     busy(true); try { await E.auth.signInWithEmailAndPassword(em, pw); clearStrikes(); } catch (e) { if (/wrong-password|invalid-credential|invalid-login|user-not-found/.test(String(e && e.code))) { const secs = strike(); fail(authErr(e)); if (secs) lockUi(); } else fail(authErr(e)); const x = E.$('g_p'); if (x && x.select) { x.select(); } }
   };
   /* "not showing the latest version?": remove the saved copy of the app on this device and load everything fresh */
@@ -96,13 +117,15 @@
   async function resolveAccess(u) {
     const email = (u.email || '').toLowerCase(), isDef = email === E.cfg.defaultAdmin.toLowerCase();
     if (!u.emailVerified) return E.gate('verify');
-    E.gate('loading', 'Checking your access…');
+    { const gc = document.querySelector('#gate .gc'); if (gc && E.$('g_e')) { gc.classList.add('ok'); const b = gc.querySelector('.gbig'); if (b) b.textContent = '✓ Signed in'; if (!still()) await sleep(480); } }
+    E.welcomeShow((u.displayName || '').split(' ')[0]);
     let doc = null;
     try { const s = await E.fs.collection(E.cfg.usersCol).doc(email).get(); if (s.exists) doc = s.data(); }
     catch (e) { if (!isDef) return E.gate('error', E.explain(e)); }
     if (!isDef && (!doc || doc.active === false || !['admin', 'editor', 'viewer'].includes(doc.role))) return E.gate('denied', doc && doc.active === false ? 'Your access has been suspended.' : 'This account has no access to the salary system.');
     E.role = isDef ? 'admin' : doc.role;
     E.me = { uid: u.uid, email: u.email, name: (doc && doc.name) || u.displayName || (u.email || '').split('@')[0], photo: u.photoURL || '' };
+    E.welcomeName(cap1(E.me.name));
     E.prevLogin = (doc && doc.lastLoginAt) || '';
     /* keep own profile fresh; the default admin gets a visible entry in the users list */
     try { await E.fs.collection(E.cfg.usersCol).doc(email).set(isDef && !doc ? { email, role: 'admin', active: true, name: E.me.name, lastLoginAt: new Date().toISOString(), addedBy: 'system' } : { lastLoginAt: new Date().toISOString() }, { merge: true }); } catch (e) { /* not critical */ }
@@ -116,10 +139,10 @@
       if (!d || d.active === false) { E.toast('Your access was removed', 'error'); setTimeout(() => E.A.logout(), 1200); }
       else if (d.role !== E.role) { E.role = d.role; E.toast('Your role changed to ' + d.role + '. Reloading…'); setTimeout(() => location.reload(), 1200); }
     }, () => { });
-    E.gate('loading', 'Loading salary data…');
     try { await E.startData(); } catch (e) { return E.gate('error', E.explain(e)); }
     for (const b of E.boots) { try { await b(); } catch (e) { console.error('boot', e); } }
-    gateEl().style.display = 'none'; E.$('app').style.display = '';
+    await E.welcomeDone();
+    gateEl().style.display = 'none'; E.$('app').style.display = ''; { const a = E.$('app'); if (a.classList) { a.classList.add('enter'); setTimeout(() => a.classList.remove('enter'), 800); } }
     E.logSignIn(u);
     E.$('acctBtn').textContent = (E.me.name || '?').charAt(0).toUpperCase();
     E.go();

@@ -12,6 +12,7 @@
     if (p.theme === 'light' || p.theme === 'dark') html.dataset.theme = p.theme === 'dark' ? 'dark' : 'professional';
     else if (p.theme === 'auto' && window.matchMedia) html.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'professional';
     if (E.fabRefresh) E.fabRefresh();
+    if (E.festRefresh) E.festRefresh();
   }
   E.setPref = (k, v) => { if (v === '' || v === null) delete E.prefs[k]; else E.prefs[k] = v; try { localStorage.setItem(KEY, JSON.stringify(E.prefs)); } catch (e) { } apply(); };
   apply();
@@ -53,7 +54,7 @@
   const mask = s => { s = String(s || ''); return s.length > 4 ? '•••• ' + s.slice(-4) : s || '—'; };
   const row = (a, b) => `<div class="pr-row"><span>${a}</span><b>${b || '—'}</b></div>`;
   const seg = (k, opts, cur) => `<div class="seg">${opts.map(o => `<button class="${cur === o[0] ? 'on' : ''}" data-a="prSet" data-id="${k}|${o[0]}">${o[1]}</button>`).join('')}</div>`;
-  const tog = (k, label, sub) => `<label class="tog"><span><b>${label}</b><small>${sub}</small></span><button type="button" class="sw ${E.prefs[k] ? 'on' : ''}" data-a="prTog" data-id="${k}" role="switch" aria-checked="${!!E.prefs[k]}"><i></i></button></label>`;
+  const tog = (k, label, sub, inv) => { const on = inv ? !E.prefs[k] : !!E.prefs[k]; return `<label class="tog"><span><b>${label}</b><small>${sub}</small></span><button type="button" class="sw ${on ? 'on' : ''}" data-a="prTog" data-id="${k}" role="switch" aria-checked="${on}"><i></i></button></label>`; };
   E.route('profile', 'My Profile', () => {
     const w = myW(), role = E.role, h = E.hello(), perm = window.Notification ? Notification.permission : 'unsupported';
     const slips = w ? (E.D.salarySlips || []).filter(s => s.workerId === w.id && s.status === 'Paid') : [];
@@ -68,7 +69,7 @@
       : `<div class="card"><h3>🧭 My access</h3>${row('Role', E.tag(role.toUpperCase(), role === 'admin' ? 'bad' : 'ok'))}${row('Active workers', (E.D.workers || []).filter(x => (x.status || 'Active') === 'Active').length)}${row('Paid slips on file', (E.D.salarySlips || []).filter(s => s.status === 'Paid').length)}<p class="muted" style="margin-top:8px">Your role is set by an administrator.</p></div>`;
     const acc = Object.keys(ACC).map(k => `<button class="swatch ${E.prefs.accent === k ? 'on' : ''}" style="--c:${ACC[k][dark() ? 1 : 0]}" data-a="prSet" data-id="accent|${k}" aria-label="${k}"></button>`).join('');
     const prefs = `<div class="card"><h3>🎨 Appearance</h3><div class="pr-l">Theme</div>${seg('theme', [['light', '☀️ Light'], ['dark', '🌙 Dark'], ['auto', '🖥 Auto']], E.prefs.theme || (dark() ? 'dark' : 'light'))}<div class="pr-l">Accent colour</div><div class="swatches">${acc}<button class="swatch def ${E.prefs.accent ? '' : 'on'}" data-a="prSet" data-id="accent|" aria-label="Default">↺</button></div><div class="pr-l">Greeting language</div>${seg('lang', [['en', 'English'], ['si', 'සිංහල'], ['ta', 'தமிழ்']], E.prefs.lang || 'en')}
-      ${tog('calm', 'Calm mode', 'Turns off animations. Also saves battery on older phones.')}${tog('nohaptic', 'Silence touch vibration', 'No small buzz when you tap on a phone.')}${tog('nofab', 'Hide the floating AI button', 'You can still open the AI Agent from the menu.')}${tog('nohello', 'Hide the greeting card', 'On the Dashboard.')}${tog('noblur', 'Privacy blur', 'Blur the screen when the app goes to the background (the app switcher cannot show your pay). ON unless you turn this off.').replace('class="sw ' + (E.prefs.noblur ? 'on' : '') + '"', 'class="sw ' + (E.prefs.noblur ? '' : 'on') + '"')}</div>`;
+      ${tog('calm', 'Calm mode', 'Turns off animations. Also saves battery on older phones.')}${tog('nohaptic', 'Silence touch vibration', 'No small buzz when you tap on a phone.')}${tog('nofab', 'Hide the floating AI button', 'You can still open the AI Agent from the menu.')}${tog('nohello', 'Hide the greeting card', 'On the Dashboard.')}${tog('noblur', 'Privacy blur', 'Blur the screen when the app goes to the background, so the app switcher cannot show your pay.', true)}${tog('nofest', 'Festive mode', 'Snow, lights and Christmas greetings from 1 December to 6 January.', true)}</div>`;
     const sec = `<div class="card"><h3>🔐 Account &amp; security</h3><div class="f">Name on your account (chat and activity log)<input id="pr_n" value="${E.esc(E.me.name)}"></div><div class="bar" style="margin-bottom:10px"><button class="btn p sm" data-a="prName">Save name</button></div>
       <div class="f">Name I should greet you with<input id="pr_d" value="${E.esc(E.prefs.dispName || '')}" placeholder="${E.esc(cap((w && w.name) || E.me.name))}"></div><div class="bar" style="margin-bottom:10px"><button class="btn sm" data-a="prDisp">Save greeting name</button></div>
       <div class="bar"><button class="btn" data-a="pwReset">🔑 Send password reset email</button>${perm === 'default' ? '<button class="btn" data-a="askNotify">🔔 Allow notifications</button>' : ''}<button class="btn" data-a="pwaInstall">📲 Install as app</button><button class="btn" data-a="aiFab">🤖 Open AI assistant</button><button class="btn" data-a="hardRefresh">🔄 Get latest version</button></div>
@@ -90,7 +91,7 @@
       line = `${ws.length} active workers · ` + (miss ? `<b>${miss}</b> still need a ${E.mlabel(cm)} slip.` : `everyone is paid for ${E.mlabel(cm)} ✅`);
       q = '<button class="btn" data-nav="payrun">🏁 Payroll run</button><button class="btn" data-nav="workers">👥 Workers</button><button class="btn p" data-a="aiFab">🤖 Ask AI</button>';
     }
-    return `<div class="hello"><div class="hello-av">${E.avatar(54)}</div><div class="hello-t"><small>${E.esc(d)}</small><h2>${E.esc(h.text)}, ${E.esc(n)} <span class="gwave">${h.emoji}</span></h2><p>${line}</p></div><div class="hello-q">${q}</div></div>`;
+    return `<div class="hello"><div class="hello-av">${E.avatar(54)}</div><div class="hello-t"><small>${E.esc(d)}${E.festLine ? E.festLine() : ''}</small><h2>${E.esc(h.text)}, ${E.esc(n)} <span class="gwave">${h.emoji}</span></h2><p>${line}</p></div><div class="hello-q">${q}</div></div>`;
   };
   const wrap = () => { const d = E.R.dashboard; if (!d || d.helloWrapped) return; d.helloWrapped = true; const f = d.fn; d.fn = p => (E.prefs.nohello ? '' : (() => { try { return banner(); } catch (e) { return ''; } })()) + f(p); };
   wrap(); if (window.addEventListener) window.addEventListener('load', wrap); E.profileWrap = wrap; E.greetingBanner = banner;

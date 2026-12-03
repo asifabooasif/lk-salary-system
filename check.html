@@ -10,13 +10,13 @@
 <div class="card"><b>Files on your website</b><div id="files"></div></div>
 <div class="card"><b>This device</b><div id="dev"></div></div>
 <script>
-var EXPECT = '20261203a';
+var EXPECT = '20261203b';
 var FILES = [
  ['index.html', /Build\s+(\d+[a-z]?)/, 'the main page'], ['sw.js', /lk-salary-v\d+/, 'offline + notifications worker'], ['manifest.json', /standalone/, 'install-as-app settings'],
  ['css/pro.css', /\.ob-card/, 'welcome slides + sign-in design'], ['css/fx.css', /fxFloat/, 'animations'],
  ['js/modules/onboard.js', /obSkip/, 'welcome slides'], ['js/core/auth.js', /gTour/, 'sign-in screen'], ['js/modules/profile.js', /My Profile/, 'My Profile'],
  ['js/modules/aifab.js', /aifab/, 'floating AI'], ['js/modules/push.js', /pushCard/, 'phone notifications'], ['js/modules/polish.js', /startViewTransition/, 'polish + updates'],
- ['js/modules/timeline.js', /tlView/, 'Activity Log sign-ins'], ['js/modules/dashboard.js', /viewer/, 'dashboard (no viewer activity)'], ['js/modules/ai.js', /workerView/, 'AI agent + worker assistant'], ['js/modules/guard.js', /Security Center/, 'security center + auto sign-out'], ['js/modules/loans.js', /mutate/, 'edit / delete loans & advances']
+ ['js/modules/timeline.js', /tlView/, 'Activity Log sign-ins'], ['js/modules/dashboard.js', /viewer/, 'dashboard (no viewer activity)'], ['js/modules/ai.js', /workerView/, 'AI agent + worker assistant'], ['js/modules/guard.js', /Security Center/, 'security center + auto sign-out'], ['js/modules/festive.js', /festSeason/, 'Christmas mode'], ['css/festive.css', /xmas/, 'Christmas look'], ['js/modules/loans.js', /mutate/, 'edit / delete loans & advances']
 ];
 var good = 0, bad = [], build = '', box = document.getElementById('files');
 function row(ok, name, note) { var d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅' : '❌') + '</span><b>' + name + '<small>' + note + '</small></b>'; box.appendChild(d); }

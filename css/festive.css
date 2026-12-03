@@ -1,0 +1,38 @@
+/* Christmas / New Year look. Only active while <html class="xmas"> (1 Dec - 6 Jan, switchable in My Profile). */
+@keyframes fxTwinkle{0%,100%{opacity:1;filter:brightness(1.25)}50%{opacity:.45;filter:brightness(.8)}}
+@keyframes fxSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes fxGlint{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+#xs{position:fixed;inset:0;width:100%;height:100%;z-index:1400;pointer-events:none}
+#xl{position:fixed;top:0;left:0;right:0;height:34px;z-index:1600;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;overflow:hidden;padding:0 6px}
+#xl::before{content:"";position:absolute;left:-4%;right:-4%;top:-14px;height:26px;border-bottom:2px solid rgba(71,85,105,.7);border-radius:50%}
+#xl i{display:block;position:relative;width:9px;height:15px;border-radius:50% 50% 55% 55%;background:var(--c);box-shadow:0 0 12px 3px var(--c);animation:fxTwinkle 1.7s ease-in-out var(--d,0s) infinite}
+#xl i::before{content:"";position:absolute;left:1.5px;top:-4px;width:6px;height:5px;border-radius:1px;background:#475569}
+/* warm pine-green sign-in */
+html.xmas #gate{background:radial-gradient(1200px 700px at 20% 0%,#166534 0%,#0b3b2a 52%,#06201a 100%)}
+html.xmas #gate::before{background:radial-gradient(circle,#ef4444,transparent 60%);opacity:.22}html.xmas #gate::after{background:radial-gradient(circle,#fbbf24,transparent 60%);opacity:.2}
+html.xmas .gs{border-color:rgba(251,191,36,.28);box-shadow:0 40px 90px -30px rgba(0,0,0,.6),0 0 0 1px rgba(251,191,36,.12) inset}
+html.xmas .gbig{background:linear-gradient(135deg,#b91c1c,#be123c 45%,#15803d)!important;box-shadow:0 14px 30px -14px rgba(185,28,28,.9)}
+html.xmas .fl input:focus{border-color:#15803d;box-shadow:0 0 0 4px rgba(21,128,61,.18)}html.xmas .fl input:focus+span,html.xmas .fl input:not(:placeholder-shown)+span{color:#15803d}
+html.xmas .gs-feat i{background:rgba(251,191,36,.16)}
+html.xmas .ob-card{background:linear-gradient(160deg,#15803d,#166534)!important}html.xmas .ob-stage{background:radial-gradient(circle at 50% 30%,#fff7ed,#fdfdff 70%)}
+html.xmas .wl{background:radial-gradient(900px 600px at 50% 0%,#166534,#0b3b2a 60%,#06201a)}
+/* Santa hat on the logos */
+.glogo,.brand>span:first-child{position:relative;overflow:visible}
+html.xmas .glogo::after,html.xmas .brand>span:first-child::after{content:"";position:absolute;width:62%;height:58%;right:-14%;top:-30%;transform:rotate(16deg);transform-origin:20% 90%;animation:fxSway 3.6s ease-in-out infinite;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'%3E%3Cpath d='M6 44C10 18 26 4 50 8c-8 6-10 16-8 36z' fill='%23dc2626'/%3E%3Cpath d='M6 44c10-4 26-4 38 0' stroke='%23b91c1c' stroke-width='3' fill='none'/%3E%3Crect x='2' y='40' width='46' height='13' rx='6.5' fill='%23fff'/%3E%3Ccircle cx='52' cy='9' r='6.5' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.brand>span:first-child{display:inline-block}
+html.xmas .gs-brand .glogo::after{width:56%;right:-18%}
+/* Dashboard cards */
+html.xmas .hello{background:linear-gradient(120deg,rgba(185,28,28,.09),rgba(21,128,61,.10) 55%,var(--s));border-color:rgba(21,128,61,.3)}
+html.xmas .hello::before{content:"";position:absolute;top:0;left:0;right:0;height:13px;background:radial-gradient(circle at 11px 0,#fff 10px,transparent 11px) repeat-x;background-size:23px 13px;opacity:.95;pointer-events:none}
+html.xmas .ai-mini{background:linear-gradient(120deg,#0b3b2a,#166534,#9f1239);background-size:300% 300%}
+html.xmas .pr-cover{background:linear-gradient(120deg,#9f1239,#166534,#0b3b2a);background-size:220% 220%}
+html.xmas .ai-hero{background:linear-gradient(120deg,#0b3b2a,#166534,#9f1239,#0b3b2a);background-size:300% 300%}
+html.xmas .hello-t h2::after{content:"";display:inline-block;width:8px;height:8px;margin-left:10px;border-radius:50%;background:#fbbf24;box-shadow:0 0 10px 3px rgba(251,191,36,.8);animation:fxGlint 1.8s ease-in-out infinite;vertical-align:middle}
+.fcard{position:relative;overflow:hidden;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:16px 18px;border-radius:18px;margin-bottom:14px;color:#fff;background:linear-gradient(120deg,#7f1d1d,#14532d);box-shadow:0 22px 44px -26px rgba(127,29,29,.8);animation:fxUp .6s var(--ease) both}
+.fcard::before{content:"";position:absolute;top:0;left:0;right:0;height:13px;background:radial-gradient(circle at 11px 0,#fff 10px,transparent 11px) repeat-x;background-size:23px 13px;opacity:.95}
+.fcard::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 120%,rgba(251,191,36,.28),transparent 45%),radial-gradient(circle at 90% -20%,rgba(255,255,255,.18),transparent 40%);pointer-events:none}
+.fc-art{display:flex;gap:6px;font-size:30px;position:relative;z-index:1;margin-top:6px}.fc-art span{display:inline-block;animation:fxFloat 3.2s ease-in-out infinite}.fc-art span:nth-child(2){animation-delay:.5s}.fc-art span:nth-child(3){animation-delay:1s}
+.fc-t{flex:1;min-width:220px;position:relative;z-index:1;margin-top:6px}.fc-t b{font-size:16px}.fc-t p{opacity:.92;font-size:13px;margin-top:3px}
+.fc-q{position:relative;z-index:1;display:flex;gap:6px}.fc-q .btn{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
+@media(max-width:800px){#xl{height:26px}#xl i{width:7px;height:12px}.fcard{padding:14px}.fc-art{font-size:24px}}
+@media print{#xs,#xl{display:none!important}}

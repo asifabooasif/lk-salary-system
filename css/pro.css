@@ -126,3 +126,25 @@ tbody tr{animation:fxUp .4s var(--ease) backwards}tbody tr:nth-child(2){animatio
 .skel{background:linear-gradient(90deg,var(--s2) 25%,var(--bd) 50%,var(--s2) 75%);background-size:200% 100%;animation:fxShimmer 1.2s linear infinite;border-radius:12px}
 .hello::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);transform:translateX(-120%);animation:fxSweep 6s ease-in-out 1.2s infinite}.hello{position:relative;overflow:hidden}
 .ai-mini{position:relative;overflow:hidden}.ai-mini::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.18) 50%,transparent 58%);transform:translateX(-120%);animation:fxSweep 7s ease-in-out 2s infinite}
+
+/* ---------- smooth sign-in: success tick, welcome splash, app fade-in ---------- */
+@keyframes fxEnter{from{opacity:0;transform:scale(.985) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fxDraw{to{stroke-dashoffset:0}}
+@keyframes fxBarFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fxGlow{0%,100%{box-shadow:0 0 0 0 rgba(94,234,212,.5)}50%{box-shadow:0 0 0 18px rgba(94,234,212,0)}}
+@keyframes fxOrbit{to{transform:rotate(360deg)}}
+.gs .gc>*{animation:fxUp .6s var(--ease) both}.gs .gc>*:nth-child(1){animation-delay:.05s}.gs .gc>*:nth-child(2){animation-delay:.1s}.gs .gc>*:nth-child(3){animation-delay:.15s}.gs .gc>*:nth-child(4){animation-delay:.2s}.gs .gc>*:nth-child(5){animation-delay:.25s}.gs .gc>*:nth-child(6){animation-delay:.3s}.gs .gc>*:nth-child(7){animation-delay:.35s}.gs .gc>*:nth-child(8){animation-delay:.4s}
+.gs-hero>*{animation:fxSlide .7s var(--ease) both}.gs-hero>*:nth-child(2){animation-delay:.1s}.gs-hero>*:nth-child(3){animation-delay:.2s}.gs-hero>*:nth-child(4){animation-delay:.3s}
+.gc .gbig,.gc .gbtn{transition:transform .2s var(--ease),filter .2s,box-shadow .25s,background .35s}
+.gc.ok .gbig{background:linear-gradient(135deg,#059669,#10b981)!important;pointer-events:none;animation:fxPop .35s var(--ease) both}
+.gc.ok .fl,.gc.ok .gdiv,.gc.ok .gbtn,.gc.ok .grow,.gc.ok .gfoot{opacity:.35;transition:opacity .4s;pointer-events:none}
+.wl{width:100%;min-height:100%;margin:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center;color:#fff;background:radial-gradient(900px 600px at 50% 0%,#1b7a8c,#11506a 55%,#0c2a3a);animation:fxFade .35s both;transition:opacity .38s,transform .38s var(--ease)}
+.wl-orb{width:116px;height:116px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);animation:fxGlow 2.2s ease-in-out infinite,fxPop .6s var(--ease) both}
+.wl-orb svg{width:100px;height:100px;transform:rotate(-90deg)}.wl-orb circle{fill:none;stroke-width:6;stroke-linecap:round}.wl-bg{stroke:rgba(255,255,255,.2)}
+.wl-fg{stroke:#5eead4;stroke-dasharray:277;stroke-dashoffset:277;animation:fxDraw 1.1s .15s var(--ease) forwards}
+.wl-tick{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;stroke-dashoffset:70;transform:rotate(90deg);transform-origin:50% 50%;animation:fxDraw .5s .85s var(--ease) forwards}
+.wl h2{font-size:26px;letter-spacing:-.3px;animation:fxUp .6s .25s var(--ease) both}.wl p{color:#cfe7ee;animation:fxUp .6s .4s var(--ease) both}
+.wl-bar{width:min(240px,60vw);height:5px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:6px;animation:fxFade .4s .5s both}.wl-bar i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#5eead4,#38bdf8,#a78bfa);animation:fxBarFill var(--wl,1.4s) .4s ease-in-out forwards}
+#gate.wl-out .wl{opacity:0;transform:scale(1.04)}
+.app.enter{animation:fxEnter .6s var(--ease) both}
+html.calm .wl-fg,html.calm .wl-tick,html.lite .wl-fg,html.lite .wl-tick{stroke-dashoffset:0}
