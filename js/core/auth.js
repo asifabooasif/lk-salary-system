@@ -23,7 +23,7 @@
   E.welcomeShow = name => {
     const g = gateEl(); g.style.display = 'flex'; E.$('app').style.display = 'none';
     let fresh = false; try { fresh = sessionStorage.getItem('sal_fresh') === '1'; sessionStorage.removeItem('sal_fresh'); } catch (e) { }
-    const nm = cap1(name) || localStorage.getItem('sal_last_name') || '', hi = E.hello(nm), fl = E.festLine ? E.festLine().replace(/^ · /, '') : '', min = still() ? 0 : fresh ? 1500 : 650;
+    const nm = cap1(name) || localStorage.getItem('sal_last_name') || '', hi = E.hello(nm), fl = '', min = still() ? 0 : fresh ? 1500 : 650;
     g.innerHTML = `<div class="wl" style="--wl:${(min || 600) / 1000 + .2}s" role="status"><div class="wl-orb"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="wl-bg" cx="50" cy="50" r="44"/><circle class="wl-fg" cx="50" cy="50" r="44"/><path class="wl-tick" d="M31 52l14 14 26-30"/></svg></div><h2 id="wl_h">${E.esc(hi.text)}${nm ? ', ' + E.esc(nm) : ''} ${hi.emoji}</h2><p id="wl_p">${E.esc(fl || 'Getting your workspace ready…')}</p><div class="wl-bar"><i></i></div></div>`;
     wlState = { t: Date.now(), min };
   };

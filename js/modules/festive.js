@@ -21,7 +21,7 @@
     if (g) return { text: g[l] || g.en, emoji: g.e, part: r.part }; return Object.assign({}, r, { emoji: '🎄' });
   };
   /* small line for the Dashboard greeting */
-  E.festLine = d => { if (!enabled(d)) return ''; const s = season(d); if (s.kind === 'run') return ` · 🎁 ${s.days} day${s.days === 1 ? '' : 's'} to Christmas`; if (s.kind === 'eve') return ' · 🎅 Christmas Eve'; if (s.kind === 'xmas') return ' · 🎄 Merry Christmas!'; if (s.kind === 'hol') return ' · 🎁 Happy holidays'; return ' · 🎆 Happy New Year'; };
+  E.festLine = d => { if (!enabled(d)) return ''; const s = season(d); if (s.kind === 'run' || s.kind === 'hol') return ''; /* no countdown or filler text on ordinary days: only Christmas Eve, Day and New Year */ if (s.kind === 'eve') return ' · 🎅 Christmas Eve'; if (s.kind === 'xmas') return ' · 🎄 Merry Christmas!'; return ' · 🎆 Happy New Year'; };
 
   /* ---------- decoration ---------- */
   const root = document.documentElement, still = () => { try { return (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || root.classList.contains('calm') || root.classList.contains('lite'); } catch (e) { return false; } };

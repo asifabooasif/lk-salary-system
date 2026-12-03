@@ -250,10 +250,10 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
     ok(!S(D(2026, 11, 30)).on && !S(D(2027, 1, 7)).on && !S(D(2026, 6, 10)).on, 'no festive mode outside 1 Dec to 6 Jan');
     ok(E.hello('x', 'en', D(2026, 12, 25)).text === 'Merry Christmas' && /[\u0D80-\u0DFF]/.test(E.hello('x', 'si', D(2026, 12, 25)).text) && /[\u0B80-\u0BFF]/.test(E.hello('x', 'ta', D(2026, 12, 25)).text), 'Merry Christmas in English, Sinhala and Tamil');
     ok(E.hello('x', 'en', D(2026, 12, 31)).text === 'Happy New Year' && /^Good (morning|afternoon|evening)$/.test(E.hello('x', 'en', D(2026, 12, 10)).text) && E.hello('x', 'en', D(2026, 12, 10)).emoji === '🎄' && !/🎄|🎁|🎆|🎅/.test(E.hello('x', 'en', D(2026, 6, 10)).emoji), 'greeting words and emoji follow the date');
-    ok(/22 days to Christmas/.test(E.festLine(D(2026, 12, 3))) && /Merry Christmas/.test(E.festLine(D(2026, 12, 25))) && E.festLine(D(2026, 6, 1)) === '', 'countdown line');
+    ok(E.festLine(D(2026, 12, 3)) === '' && E.festLine(D(2026, 12, 28)) === '' && /Merry Christmas/.test(E.festLine(D(2026, 12, 25))) && E.festLine(D(2026, 6, 1)) === '', 'no countdown or filler text on ordinary days; only Christmas Day shows a line');
     ok(/Season's greetings/.test(E.festCard(D(2026, 12, 20))) && E.festCard(D(2026, 12, 3)) === '' && E.festCard(D(2026, 6, 1)) === '', "season's greetings card shows from 18 Dec");
     E.prefs.nofest = 1; ok(!E.festOn(D(2026, 12, 25)) && E.hello('x', 'en', D(2026, 12, 25)).text !== 'Merry Christmas', 'festive mode can be switched off'); delete E.prefs.nofest;
-    E.welcomeShow('kamal'); const wl = E.$('gate').innerHTML; ok(/wl-orb/.test(wl) && /Kamal/.test(wl) && /wl-bar/.test(wl), 'welcome splash shows the name, tick and progress bar');
+    E.welcomeShow('kamal'); const wl = E.$('gate').innerHTML; ok(/wl-orb/.test(wl) && /Kamal/.test(wl) && /wl-bar/.test(wl) && !/Christmas/.test(wl), 'welcome splash shows the name, tick and progress bar (no Christmas countdown)');
     const t0 = Date.now(); await E.welcomeDone(); ok(Date.now() - t0 < 2500, 'welcome splash finishes by itself');
     ok(/fxEnter/.test(fs.readFileSync(path.join(root, 'css/pro.css'), 'utf8')) && /xmas/.test(fs.readFileSync(path.join(root, 'css/festive.css'), 'utf8')), 'animation and Christmas styles exist'); }
 
