@@ -32,7 +32,7 @@
         <label class="fl"><input id="g_p" type="password" placeholder=" " autocomplete="current-password" enterkeyhint="go"><span>Password</span><button type="button" class="eye" data-a="gShowPw" aria-label="Show password">👁</button></label><div class="gcaps" id="g_caps" style="display:none">⇪ Caps Lock is on</div>
         <div class="grow"><label class="rm"><input type="checkbox" id="g_r" checked> Remember my email</label><a href="#" data-a="gReset" class="lnk">Forgot password?</a></div>
         <button class="btn p gbig" data-a="gEmail">Sign in</button>
-        <p class="gfoot">${nm ? `Not ${E.esc(nm)}? <a href="#" data-a="gForget" class="lnk">Use another account</a><br>` : ''}Need access? Ask your administrator.<br><a href="#" data-a="gTour" class="lnk">✨ Take the tour</a><br><span>🔒 Secured by Google Firebase</span></p></section></div>`;
+        <p class="gfoot">${nm ? `Not ${E.esc(nm)}? <a href="#" data-a="gForget" class="lnk">Use another account</a><br>` : ''}Need access? Ask your administrator.<br><a href="#" data-a="gTour" class="lnk">✨ Take the tour</a> · <a href="#" data-a="hardRefresh" class="lnk">🔄 Refresh app</a><br><span>🔒 Secured by Google Firebase</span></p></section></div>`;
       const em = localStorage.getItem('sal_email'), ei = E.$('g_e'), fine = !(window.matchMedia && matchMedia('(pointer:coarse)').matches); if (em && ei) { ei.value = em; const pi = E.$('g_p'); if (fine && pi && pi.focus) pi.focus(); } else if (fine && ei && ei.focus) ei.focus();
     }
     else if (state === 'denied') g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'This account has no access.')}</div><p class="muted" style="margin:10px 0 14px">Signed in as <b>${E.esc(E.auth.currentUser?.email || '')}</b>. Ask the administrator to add this email under Users &amp; Access.</p><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
@@ -66,6 +66,8 @@
     try { if (E.$('g_r') && E.$('g_r').checked) localStorage.setItem('sal_email', em); else localStorage.removeItem('sal_email'); } catch (e) { }
     busy(true); try { await E.auth.signInWithEmailAndPassword(em, pw); } catch (e) { fail(authErr(e)); const x = E.$('g_p'); if (x && x.select) { x.select(); } }
   };
+  /* "not showing the latest version?": remove the saved copy of the app on this device and load everything fresh */
+  E.A.hardRefresh = async ev => { if (ev && ev.preventDefault) ev.preventDefault(); try { const rs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(rs.map(r => r.unregister())); const ks = window.caches ? await caches.keys() : []; await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { } location.href = location.pathname + '?r=' + Date.now(); };
   E.A.gShowPw = () => { const p = E.$('g_p'); if (!p) return; const show = p.type === 'password'; p.type = show ? 'text' : 'password'; };
   E.A.gForget = ev => { if (ev && ev.preventDefault) ev.preventDefault(); localStorage.removeItem('sal_email'); localStorage.removeItem('sal_last_name'); E.gate('signin'); };
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && (e.target.id === 'g_e' || e.target.id === 'g_p')) { e.preventDefault(); const p = E.$('g_p'); if (e.target.id === 'g_e' && p && !p.value && p.focus) p.focus(); else E.A.gEmail(); } });

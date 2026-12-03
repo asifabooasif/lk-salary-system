@@ -50,7 +50,7 @@
   /* ---- sign-in screen: floating network of dots ---- */
   const g = E.$('gate'); if (!g || !g.getContext && !document.createElement('canvas').getContext) return;
   const cv = document.createElement('canvas'); cv.id = 'fx-net'; g.insertBefore(cv, g.firstChild);
-  const x = cv.getContext('2d'); let W = 0, H = 0, P = [];
+  const x = cv.getContext('2d'); if (!x) return; let W = 0, H = 0, P = [];
   const size = () => { W = cv.width = g.clientWidth; H = cv.height = g.clientHeight; P = Array.from({ length: Math.min(70, Math.round(W * H / 22000)) }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .35, vy: (Math.random() - .5) * .35 })); };
   const draw = () => {
     if (g.style.display === 'none') return setTimeout(draw, 1500);

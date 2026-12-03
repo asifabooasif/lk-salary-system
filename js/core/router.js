@@ -12,6 +12,7 @@
   E.groupOpen = () => { try { return JSON.parse(localStorage.getItem('sal_nav') || '{}'); } catch (e) { return {}; } };
 
   E.go = keep => {
+    { const a = E.$('app'); if (a && a.style.display === 'none') return; } /* not signed in yet: the sign-in screen is showing, nothing to render */
     const h = location.hash.replace(/^#\/?/, '').split('/');
     let id = h[0] || 'dashboard', p = decodeURIComponent(h.slice(1).join('/') || '');
     let r = E.R[id];
