@@ -40,24 +40,53 @@
   E.changed = col => { if (E.refresh) E.refresh(); };
   const track = (key, snap) => { snap.metadata.hasPendingWrites ? pendingWrites.add(key) : pendingWrites.delete(key); const s = E.$('syn'); if (s) s.textContent = !navigator.onLine ? 'Offline' : pendingWrites.size ? 'Saving…' : ''; };
 
+  /* Live data. Admins / editors listen to whole collections. A WORKER (viewer) only ever asks for their own records:
+     their worker profile (by e-mail) and, per profile, the loans / advances / slips / attendance / one-offs with that workerId.
+     Those are exactly the queries the strict security rules (firebase/firestore.rules.strict) allow, so colleagues' pay never reaches a worker's phone. */
+  const PERSONAL = ['additions', 'deductions', 'loans', 'advances', 'salarySlips', 'attendance'];
+  E.personalCols = PERSONAL;
   E.startData = () => new Promise(resolve => {
-    const names = E.cfg.cols.concat(E.cfg.cfgDocs);
-    let left = names.length + 1;
-    const seen = new Set();
-    const first = k => { if (!seen.has(k)) { seen.add(k); if (--left === 0) resolve(); } };
+    const staff = E.can('editor'), mailL = String((E.me && E.me.email) || '').toLowerCase();
+    const cfgDocs = E.cfg.cfgDocs.filter(c => staff || c !== 'emailSettings');
+    const wait = new Set(E.cfg.cols.filter(c => staff || !PERSONAL.includes(c)).concat(cfgDocs, ['users']).concat(staff ? [] : ['personal']));
+    let left = wait.size; const seen = new Set();
+    const first = k => { if (wait.has(k) && !seen.has(k)) { seen.add(k); if (--left === 0) resolve(); } };
     const bad = (k, err) => { console.error('Listener', k, err); if (err && err.code === 'permission-denied') E.toast('No permission to read ' + k, 'error'); first(k); };
+    const docs = s => s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    const per = {}, wb = { a: [], b: [] };
+    const rebuild = c => { E.D[c] = Object.keys(per).reduce((acc, id) => acc.concat(per[id].b[c] || []), []); E.changed(c); };
+    const attach = ids => {
+      Object.keys(per).forEach(id => { if (!ids.includes(id)) { per[id].u.forEach(u => { try { u(); } catch (e) { } }); delete per[id]; PERSONAL.forEach(rebuild); } });
+      ids.forEach(id => { if (per[id]) return; const p = per[id] = { u: [], b: {} };
+        PERSONAL.forEach(c => p.u.push(fs.collection(c).where('workerId', '==', id).onSnapshot({ includeMetadataChanges: true }, s => { track(c, s); p.b[c] = docs(s); rebuild(c); }, err => { p.b[c] = []; bad(c, err); }))); });
+      first('personal');
+    };
+    unsubs.push(() => Object.keys(per).forEach(id => per[id].u.forEach(u => { try { u(); } catch (e) { } })));
+    const setWorkers = () => { const m = new Map(); wb.a.concat(wb.b).forEach(w => m.set(w.id, w)); E.D.workers = [...m.values()]; if (!staff) attach(E.D.workers.map(w => w.id)); first('workers'); E.changed('workers'); };
     E.cfg.cols.forEach(c => {
       E.D[c] = [];
+      if (!staff && PERSONAL.includes(c)) return;
+      if (!staff && c === 'workers') {
+        /* own profile: exact lower-case e-mail; if nothing matches, try the usual upper-case spellings of older records */
+        let fell = false;
+        unsubs.push(fs.collection(c).where('email', '==', mailL).onSnapshot({ includeMetadataChanges: true }, s => {
+          track(c, s); wb.a = docs(s);
+          if (!wb.a.length && !fell && !s.metadata.fromCache) { fell = true; const v = [...new Set([mailL.toUpperCase(), mailL.charAt(0).toUpperCase() + mailL.slice(1)])].filter(x => x !== mailL); unsubs.push(fs.collection(c).where('email', 'in', v).onSnapshot(s2 => { wb.b = docs(s2); setWorkers(); }, () => { })); }
+          setWorkers();
+        }, err => { E.D[c] = []; bad(c, err); }));
+        return;
+      }
       unsubs.push(fs.collection(c).onSnapshot({ includeMetadataChanges: true }, s => {
-        track(c, s); E.D[c] = s.docs.map(d => Object.assign({ id: d.id }, d.data())); first(c); E.changed(c);
+        track(c, s); E.D[c] = docs(s); first(c); E.changed(c);
       }, err => { E.D[c] = []; bad(c, err); }));
     });
-    E.cfg.cfgDocs.forEach(c => {
+    cfgDocs.forEach(c => {
       E.D[c] = {};
       unsubs.push(fs.collection(c).doc('config').onSnapshot({ includeMetadataChanges: true }, s => {
         track(c, s); E.D[c] = s.exists ? s.data() : {}; first(c); E.changed(c);
       }, err => { E.D[c] = {}; bad(c, err); }));
     });
+    if (!staff) E.D.emailSettings = {};
     /* activity log: admins only (also keeps non-admin phones light) */
     E.D.timeline = [];
     if (E.can('admin')) unsubs.push(fs.collection('timeline').orderBy('dateStr', 'desc').limit(500).onSnapshot(s => { E.D.timeline = s.docs.map(d => Object.assign({ id: d.id }, d.data())); E.changed('timeline'); }, () => { }));

@@ -33,6 +33,7 @@
         <div class="grow"><label class="rm"><input type="checkbox" id="g_r" checked> Remember my email</label><a href="#" data-a="gReset" class="lnk">Forgot password?</a></div>
         <button class="btn p gbig" data-a="gEmail">Sign in</button>
         <p class="gfoot">${nm ? `Not ${E.esc(nm)}? <a href="#" data-a="gForget" class="lnk">Use another account</a><br>` : ''}Need access? Ask your administrator.<br><a href="#" data-a="gTour" class="lnk">✨ Take the tour</a> · <a href="#" data-a="hardRefresh" class="lnk">🔄 Refresh app</a><br><span>🔒 Secured by Google Firebase</span></p></section></div>`;
+      if (lockLeft() > 0) lockUi();
       const em = localStorage.getItem('sal_email'), ei = E.$('g_e'), fine = !(window.matchMedia && matchMedia('(pointer:coarse)').matches); if (em && ei) { ei.value = em; const pi = E.$('g_p'); if (fine && pi && pi.focus) pi.focus(); } else if (fine && ei && ei.focus) ei.focus();
     }
     else if (state === 'denied') g.innerHTML = card(`<div class="gerr">${E.esc(msg || 'This account has no access.')}</div><p class="muted" style="margin:10px 0 14px">Signed in as <b>${E.esc(E.auth.currentUser?.email || '')}</b>. Ask the administrator to add this email under Users &amp; Access.</p><button class="btn" data-a="logout" style="width:100%">Sign out</button>`);
@@ -51,6 +52,14 @@
   /* sign-in feedback without redrawing the form: spinner on the button, inline red message, a little shake */
   const busy = on => { const c = document.querySelector('#gate .gc'); if (c) c.classList.toggle('busy', on); ['g_e', 'g_p'].forEach(id => { const x = E.$(id); if (x) x.disabled = on; }); };
   const fail = m => { busy(false); const e = E.$('g_err'), c = document.querySelector('#gate .gc'); if (!e) return E.gate('signin', m); e.textContent = m; e.style.display = ''; if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } };
+  /* repeated wrong passwords lock the form for a while (30 s, then 1, 2, 5 minutes). Firebase also rate-limits on its side. */
+  const LOCK = 'sal_lock', lockInfo = () => { try { const o = JSON.parse(localStorage.getItem(LOCK) || '{}'); return { n: o.n || 0, until: o.until || 0 }; } catch (e) { return { n: 0, until: 0 }; } };
+  const lockLeft = () => Math.max(0, Math.ceil((lockInfo().until - Date.now()) / 1000));
+  const strike = () => { const o = lockInfo(), n = o.n + 1, secs = n >= 5 ? [30, 60, 120, 300][Math.min(n - 5, 3)] : 0; try { localStorage.setItem(LOCK, JSON.stringify({ n, until: secs ? Date.now() + secs * 1000 : 0 })); } catch (e) { } return secs; };
+  const clearStrikes = () => { try { localStorage.removeItem(LOCK); } catch (e) { } };
+  let lockTimer = 0;
+  const lockUi = () => { clearInterval(lockTimer); const tick = () => { const left = lockLeft(), e = E.$('g_err'); if (!e) return clearInterval(lockTimer); if (left > 0) { e.textContent = '🔒 Too many wrong tries. Try again in ' + left + 's.'; e.style.display = ''; ['g_e', 'g_p'].forEach(id => { const x = E.$(id); if (x) x.disabled = true; }); const b = document.querySelector('#gate .gbig'); if (b) b.disabled = true; } else { clearInterval(lockTimer); ['g_e', 'g_p'].forEach(id => { const x = E.$(id); if (x) x.disabled = false; }); const b = document.querySelector('#gate .gbig'); if (b) b.disabled = false; e.style.display = 'none'; } }; tick(); lockTimer = setInterval(tick, 1000); };
+  E.authLock = { left: lockLeft, strike, clear: clearStrikes };
   E.A.gGoogle = async () => {
     if (navigator.onLine === false) return fail('You are offline. Connect to the internet to sign in.');
     busy(true); const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
@@ -64,7 +73,8 @@
     if (!pw) { const x = E.$('g_p'); if (x && x.focus) x.focus(); return fail('Enter your password'); }
     if (navigator.onLine === false) return fail('You are offline. Connect to the internet to sign in.');
     try { if (E.$('g_r') && E.$('g_r').checked) localStorage.setItem('sal_email', em); else localStorage.removeItem('sal_email'); } catch (e) { }
-    busy(true); try { await E.auth.signInWithEmailAndPassword(em, pw); } catch (e) { fail(authErr(e)); const x = E.$('g_p'); if (x && x.select) { x.select(); } }
+    if (lockLeft() > 0) return lockUi();
+    busy(true); try { await E.auth.signInWithEmailAndPassword(em, pw); clearStrikes(); } catch (e) { if (/wrong-password|invalid-credential|invalid-login|user-not-found/.test(String(e && e.code))) { const secs = strike(); fail(authErr(e)); if (secs) lockUi(); } else fail(authErr(e)); const x = E.$('g_p'); if (x && x.select) { x.select(); } }
   };
   /* "not showing the latest version?": remove the saved copy of the app on this device and load everything fresh */
   E.A.hardRefresh = async ev => { if (ev && ev.preventDefault) ev.preventDefault(); try { const rs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(rs.map(r => r.unregister())); const ks = window.caches ? await caches.keys() : []; await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { } location.href = location.pathname + '?r=' + Date.now(); };
@@ -93,6 +103,7 @@
     if (!isDef && (!doc || doc.active === false || !['admin', 'editor', 'viewer'].includes(doc.role))) return E.gate('denied', doc && doc.active === false ? 'Your access has been suspended.' : 'This account has no access to the salary system.');
     E.role = isDef ? 'admin' : doc.role;
     E.me = { uid: u.uid, email: u.email, name: (doc && doc.name) || u.displayName || (u.email || '').split('@')[0], photo: u.photoURL || '' };
+    E.prevLogin = (doc && doc.lastLoginAt) || '';
     /* keep own profile fresh; the default admin gets a visible entry in the users list */
     try { await E.fs.collection(E.cfg.usersCol).doc(email).set(isDef && !doc ? { email, role: 'admin', active: true, name: E.me.name, lastLoginAt: new Date().toISOString(), addedBy: 'system' } : { lastLoginAt: new Date().toISOString() }, { merge: true }); } catch (e) { /* not critical */ }
     if (started) return;

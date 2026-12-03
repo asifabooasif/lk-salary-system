@@ -1,0 +1,79 @@
+rules_version = '2';
+// Lanka Shoe Salary - STRICT Firestore rules (workers can only read their own pay). Deploy with deploy-strict-rules.command; go back with deploy-notifications.command.
+// Lanka Shoe Salary - Firestore rules.  Deploy:  firebase deploy --only firestore:rules,firestore:indexes
+// Identity = verified e-mail. Role comes from userRoles/<lowercase e-mail>.  The built-in admin e-mail below is always allowed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function mail()     { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email != null && request.auth.token.email_verified == true; }
+    function isDefault(){ return signedIn() && mail() == 'asifabooasif@gmail.com'; }
+    function me()       { return get(/databases/$(database)/documents/userRoles/$(mail())).data; }
+    function listed()   { return exists(/databases/$(database)/documents/userRoles/$(mail())); }
+    function active()   { return isDefault() || (signedIn() && listed() && me().get('active', true) == true); }
+    function role()     { return isDefault() ? 'admin' : (listed() ? me().role : 'none'); }
+    function isAdmin()  { return active() && role() == 'admin'; }
+    function isEditor() { return active() && (role() == 'admin' || role() == 'editor'); }
+    function isUser()   { return active() && role() in ['admin', 'editor', 'viewer']; }
+
+    // people who can sign in. Everyone signed in may read the list (chat directory); a user may stamp their own last sign-in / name.
+    match /userRoles/{email} {
+      allow read: if isUser();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && mail() == email && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt', 'name']));
+      // first sign-in of the built-in admin may create their own entry
+      allow create: if isDefault() && mail() == email;
+    }
+
+    // admin-only secrets (hash of the security code)
+    match /adminPrivate/{d} { allow read, write: if isAdmin(); }
+
+    // settings documents
+    match /company/{d}          { allow read: if isUser(); allow write: if isAdmin(); }
+    match /payslipDesign/{d}    { allow read: if isUser(); allow write: if isAdmin(); }
+    match /whatsappSettings/{d} { allow read: if isUser(); allow write: if isAdmin(); }
+    match /emailSettings/{d}    { allow read: if isEditor(); allow write: if isAdmin(); }
+    match /salarySettings/{d}   { allow read: if isUser(); allow write: if isAdmin(); }
+    match /departments/{d}      { allow read: if isUser(); allow write: if isAdmin(); }
+    match /salaryComponents/{d} { allow read: if isUser(); allow write: if isAdmin(); }
+
+    // slip numbering counter
+    match /counters/{d} { allow read, write: if isEditor(); }
+
+    // payroll data. STRICT: staff see everything; a worker (viewer) can read ONLY records that belong to their own worker profile
+    // (the profile whose e-mail equals their sign-in e-mail, stored in lower-case). The app asks for exactly these records.
+    function ownsWorker(wid) { return isUser() && wid is string && exists(/databases/$(database)/documents/workers/$(wid)) && get(/databases/$(database)/documents/workers/$(wid)).data.get('email', '') == mail(); }
+    match /workers/{d}     { allow read: if isEditor() || (isUser() && resource.data.get('email', '') == mail()); allow create, update: if isEditor(); allow delete: if isAdmin(); }
+    match /loans/{d}       { allow read: if isEditor() || ownsWorker(resource.data.workerId); allow create, update: if isEditor(); allow delete: if isAdmin(); }
+    match /advances/{d}    { allow read: if isEditor() || ownsWorker(resource.data.workerId); allow create, update: if isEditor(); allow delete: if isAdmin(); }
+    match /additions/{d}   { allow read: if isEditor() || ownsWorker(resource.data.workerId); allow create, update: if isEditor(); allow delete: if isEditor(); }
+    match /deductions/{d}  { allow read: if isEditor() || ownsWorker(resource.data.workerId); allow create, update: if isEditor(); allow delete: if isEditor(); }
+    match /attendance/{d}  { allow read: if isEditor() || ownsWorker(resource.data.workerId); allow write: if isEditor(); }
+    match /salarySlips/{d} { allow read: if isEditor() || ownsWorker(resource.data.workerId); allow create, update: if isEditor(); allow delete: if isEditor(); }
+
+    // activity log: anyone signed in may append, only admins read or clean it
+    match /timeline/{d} { allow read, delete: if isAdmin(); allow create: if isUser(); allow update: if false; }
+
+    // chat: only participants (e-mails) or everyone ('*') can read
+    match /chatRooms/{d} {
+      allow read: if isUser() && (mail() in resource.data.participants || '*' in resource.data.participants);
+      allow create: if isUser() && request.resource.data.createdBy == mail() && (request.resource.data.type != 'announcement' || isEditor());
+      allow delete: if isAdmin();
+    }
+    match /chatMessages/{d} {
+      allow read: if isUser() && (mail() in resource.data.participants || '*' in resource.data.participants);
+      allow create: if isUser() && request.resource.data.senderEmail == mail();
+      allow delete: if isAdmin();
+    }
+    // push notifications: a device token belongs to the person who registered it; requests to send go through pushOutbox and the server (Cloud Functions) does the sending
+    match /pushTokens/{d} {
+      allow create, update: if isUser() && request.resource.data.email == mail();
+      allow read, delete: if isUser() && (resource.data.email == mail() || isAdmin());
+    }
+    match /pushOutbox/{d} {
+      allow create: if isUser() && request.resource.data.by == mail()
+        && ((request.resource.data.type == 'test' && request.resource.data.toEmail == mail()) || (request.resource.data.type == 'announce' && isEditor()));
+      allow read: if isEditor();
+    }
+  }
+}

@@ -22,4 +22,14 @@
   }, { passive: true });
   document.addEventListener('touchmove', e => { if (!g) return; g.dy = Math.max(0, e.touches[0].clientY - g.y); g.m.style.transition = 'none'; g.m.style.transform = `translateY(${g.dy}px)`; }, { passive: true });
   document.addEventListener('touchend', () => { if (!g) return; const { m, dy } = g; g = null; m.style.transition = 'transform .22s'; if (dy > 110) { m.style.transform = 'translateY(100%)'; setTimeout(() => { E.closeM(); }, 180); } else m.style.transform = ''; }, { passive: true });
+
+  /* pull down at the top of a screen to refresh (phones / installed app) */
+  (function () {
+    if (!window.matchMedia || !matchMedia('(pointer:coarse)').matches) return;
+    let y0 = 0, pull = 0, on = false, el = null; const mk = () => { if (!el) { el = document.createElement('div'); el.id = 'ptr'; el.textContent = '⟳'; document.body.appendChild(el); } return el; };
+    const top = () => (document.scrollingElement || document.documentElement).scrollTop <= 0 && !document.querySelector('#mw.o, #aipanel.open, #pal');
+    document.addEventListener('touchstart', e => { const app = E.$('app'); on = !!(app && app.style.display !== 'none') && top() && e.touches.length === 1; y0 = e.touches[0].clientY; pull = 0; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (!on) return; pull = Math.max(0, e.touches[0].clientY - y0); if (pull > 8) { const p = mk(), k = Math.min(pull, 120); p.classList.add('on'); p.style.transform = `translate(-50%, ${k * .6 - 50}px) scale(${.6 + Math.min(k / 120, 1) * .5}) rotate(${k * 3}deg)`; } }, { passive: true });
+    document.addEventListener('touchend', () => { if (!on || !el) { on = false; return; } on = false; if (pull > 90) { el.classList.add('spin'); try { navigator.vibrate && navigator.vibrate(10); } catch (e) { } E.go(true); setTimeout(() => { el.classList.remove('spin', 'on'); el.style.transform = ''; E.toast('Up to date ✓'); }, 700); } else { el.classList.remove('on'); el.style.transform = ''; } }, { passive: true });
+  })();
 })(window.ERP);

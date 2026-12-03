@@ -228,5 +228,20 @@ const put = (c, id, d) => { store.set(keyOf(c, id), d); sync(); };
     const tl = E.R.timeline.fn(''); ok(/viewer · Google/.test(tl) && /old entry without role/.test(tl), 'Activity Log still shows every user, viewers included');
     E.A.tlView('login'); const tv = E.R.timeline.fn(''); ok(/Everyone who can sign in/.test(tv) && /Kamal/.test(tv) && /viewer · Google/.test(tv) && !/Posted payroll/.test(tv), 'Sign-ins view lists every user and the sign-in events only'); E.A.tlView('all'); }
 
+  /* 14 security: viewer greeting shows ONLY their own numbers, guard module, strict rules, throttle */
+  { E.role = 'viewer'; E.me = { email: 'k@x.lk', name: 'Kamal' };
+    const mine = E.D.workers.find(w => (w.email || '').toLowerCase() === 'k@x.lk'); const keepL = E.D.loans, keepS = E.D.salarySlips, keepA = E.D.advances; E.D.advances = [{ id: 'za1', workerId: 'someone-else', status: 'Active', remaining: 777777, amount: 777777, installment: 1 }];
+    E.D.loans = [{ id: 'zz1', workerId: 'someone-else', status: 'Active', remaining: 2161486, amount: 2161486, installment: 1 }, { id: 'zz2', workerId: mine.id, status: 'Active', remaining: 1234, amount: 2000, installment: 100 }];
+    E.D.salarySlips = [{ id: 'zs1', workerId: 'someone-else', status: 'Paid', month: '2026-10', net: 999999, slipNo: 'X' }, { id: 'zs2', workerId: mine.id, status: 'Paid', month: '2026-09', net: 36000, slipNo: 'Y' }];
+    const gb = E.greetingBanner(); ok(!/2,161,486/.test(gb) && !/999,999/.test(gb) && !/777,777/.test(gb) && /1,234\.00/.test(gb) && /36,000\.00/.test(gb), 'worker greeting uses only the worker\'s own loans and slips: ' + gb.replace(/<[^>]+>/g, ' ').slice(0, 200));
+    E.D.loans = keepL; E.D.salarySlips = keepS; E.D.advances = keepA; E.role = 'admin'; E.me = { email: 'a@b.c', name: 'Admin' };
+    const sc = E.R.security.fn(''); ok(/Security Center/.test(sc) && /Auto sign-out/.test(sc) && /What protects this app/.test(sc), 'Security Center renders');
+    ok(typeof E.securityAudit().score === 'number', 'security audit gives a score');
+    E.role = 'admin'; E.D.salarySettings = {}; ok(E.idleMinutes() === 20, 'admin idle default 20 min'); E.role = 'editor'; ok(E.idleMinutes() === 30, 'editor 30'); E.role = 'viewer'; ok(E.idleMinutes() === 60, 'worker 60');
+    E.D.salarySettings = { idleMins: 0 }; ok(E.idleMinutes() === 0, '0 turns it off'); E.D.salarySettings = { idleMins: 999 }; ok(E.idleMinutes() === 240, 'capped at 240'); E.D.salarySettings = { idleMins: 2 }; ok(E.idleMinutes() === 60, 'too small falls back to the default'); E.D.salarySettings = {}; E.role = 'admin';
+    ok(E.authLock.left() === 0, 'no lock at start'); let s = 0; for (let i = 0; i < 5; i++) s = E.authLock.strike(); ok(s === 30 && E.authLock.left() > 25, 'the 5th wrong password locks the form for 30 s'); E.authLock.clear(); ok(E.authLock.left() === 0, 'a good sign-in clears the strikes');
+    const strict = fs.readFileSync(path.join(root, 'firebase/firestore.rules.strict'), 'utf8'); ok(/function ownsWorker/.test(strict) && !/match \/loans\/\{d\}\s*\{ allow read: if isUser\(\);/.test(strict) && /pushTokens/.test(strict), 'strict rules limit workers to their own records');
+    ok(JSON.parse(fs.readFileSync(path.join(root, 'firebase/firebase.strict.json'), 'utf8')).firestore.rules === 'firestore.rules.strict', 'strict deploy config points at the strict rules'); }
+
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('CRASH', e.stack); process.exit(1); });

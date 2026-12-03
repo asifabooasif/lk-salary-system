@@ -116,3 +116,13 @@ html.lite #gate::before,html.lite #gate::after,html.lite .main::before{display:n
 /* app updates, smooth page changes */
 .upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:5000;display:flex;gap:10px;align-items:center;padding:9px 10px 9px 16px;border-radius:99px;background:#0f1b33;color:#fff;font-size:13px;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);animation:fxPop .4s var(--ease) both}.upd button{padding:7px 14px;border-radius:99px;background:#fff;color:#0f1b33;font-weight:700;min-height:0}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+
+/* ---------- security + smoothness ---------- */
+html.privacy #app,html.privacy .ai-fab,html.privacy #aifab,html.privacy #aipanel{filter:blur(18px) saturate(.6);pointer-events:none}
+.upd.idle{background:#7f1d1d}.upd.idle button{background:#fff;color:#7f1d1d}
+tbody tr{animation:fxUp .4s var(--ease) backwards}tbody tr:nth-child(2){animation-delay:.03s}tbody tr:nth-child(3){animation-delay:.06s}tbody tr:nth-child(4){animation-delay:.09s}tbody tr:nth-child(5){animation-delay:.12s}tbody tr:nth-child(6){animation-delay:.15s}tbody tr:nth-child(7){animation-delay:.18s}tbody tr:nth-child(n+8){animation-delay:.21s}
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:900;width:38px;height:38px;border-radius:50%;background:var(--s);border:1px solid var(--bd);box-shadow:0 10px 24px -8px rgba(15,23,60,.35);display:grid;place-items:center;font-size:17px;transform:translate(-50%,-70px) scale(.6);opacity:0;transition:transform .18s,opacity .18s;pointer-events:none}
+#ptr.on{opacity:1}#ptr.spin{animation:fxSpin .8s linear infinite}
+.skel{background:linear-gradient(90deg,var(--s2) 25%,var(--bd) 50%,var(--s2) 75%);background-size:200% 100%;animation:fxShimmer 1.2s linear infinite;border-radius:12px}
+.hello::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);transform:translateX(-120%);animation:fxSweep 6s ease-in-out 1.2s infinite}.hello{position:relative;overflow:hidden}
+.ai-mini{position:relative;overflow:hidden}.ai-mini::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.18) 50%,transparent 58%);transform:translateX(-120%);animation:fxSweep 7s ease-in-out 2s infinite}
