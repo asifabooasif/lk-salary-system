@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lanka Shoe Salary · Update check</title>
+<style>body{font:15px/1.5 system-ui,Arial,sans-serif;margin:0;background:#f3f6fb;color:#0f1b33}main{max-width:720px;margin:0 auto;padding:22px 16px 60px}h1{font-size:22px;margin:6px 0 2px}p.s{color:#5b6b86;margin:0 0 16px}
+.card{background:#fff;border:1px solid #e1e8f2;border-radius:14px;padding:14px 16px;margin:12px 0}.row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #e5ebf3}.row:last-child{border:0}.row b{flex:1;word-break:break-all;font-weight:600;font-size:13.5px}.row small{display:block;color:#6b7894;font-weight:400}
+.ok{color:#047857}.bad{color:#b91c1c}.wait{color:#b45309}button,a.btn{display:inline-block;padding:12px 16px;border-radius:12px;border:0;background:#1d4ed8;color:#fff;font-weight:700;font-size:15px;text-decoration:none;margin:4px 6px 4px 0;cursor:pointer}button.g,a.btn.g{background:#0f766e}.big{font-size:18px;font-weight:700}</style></head>
+<body><main>
+<h1>🔍 Update check</h1><p class="s">Shows whether the newest version of Lanka Shoe Salary is really live on your website, and fixes old saved copies on this device.</p>
+<div class="card"><div class="big" id="verdict">Checking…</div><div id="why" style="margin-top:6px;color:#475569"></div>
+<div style="margin-top:10px"><button id="fix">🧹 Clear saved copy & open the app</button><a class="btn g" href="./index.html">Open the app</a></div></div>
+<div class="card"><b>Files on your website</b><div id="files"></div></div>
+<div class="card"><b>This device</b><div id="dev"></div></div>
+<script>
+var EXPECT = '20261202d';
+var FILES = [
+ ['index.html', /Build\s+(\d+[a-z]?)/, 'the main page'], ['sw.js', /lk-salary-v\d+/, 'offline + notifications worker'], ['manifest.json', /standalone/, 'install-as-app settings'],
+ ['css/pro.css', /\.ob-card/, 'welcome slides + sign-in design'], ['css/fx.css', /fxFloat/, 'animations'],
+ ['js/modules/onboard.js', /obSkip/, 'welcome slides'], ['js/core/auth.js', /gTour/, 'sign-in screen'], ['js/modules/profile.js', /My Profile/, 'My Profile'],
+ ['js/modules/aifab.js', /aifab/, 'floating AI'], ['js/modules/push.js', /pushCard/, 'phone notifications'], ['js/modules/polish.js', /startViewTransition/, 'polish + updates'],
+ ['js/modules/timeline.js', /tlView/, 'Activity Log sign-ins'], ['js/modules/dashboard.js', /viewer/, 'dashboard (no viewer activity)'], ['js/modules/ai.js', /workerView/, 'AI agent + worker assistant'], ['js/modules/loans.js', /mutate/, 'edit / delete loans & advances']
+];
+var good = 0, bad = [], build = '', box = document.getElementById('files');
+function row(ok, name, note) { var d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅' : '❌') + '</span><b>' + name + '<small>' + note + '</small></b>'; box.appendChild(d); }
+Promise.all(FILES.map(function (f) { return fetch(f[0] + '?nocache=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+  if (!r.ok) { bad.push(f[0]); row(false, f[0], 'NOT FOUND (' + r.status + '): ' + f[2] + '. This file was not uploaded to GitHub, or is in the wrong folder.'); return; }
+  return r.text().then(function (t) { var m = f[1].exec(t); if (!m) { bad.push(f[0]); row(false, f[0], 'OLD VERSION: ' + f[2] + '. The file is there but it is not the newest one. Upload it again.'); return; } if (f[0] === 'index.html') build = m[1]; good++; row(true, f[0], f[2] + (f[0] === 'index.html' ? ' · build ' + m[1] : '')); });
+}).catch(function () { bad.push(f[0]); row(false, f[0], 'Could not load. Are you online?'); }); })).then(function () {
+  var v = document.getElementById('verdict'), w = document.getElementById('why');
+  if (!bad.length && build === EXPECT) { v.className = 'big ok'; v.textContent = '✅ The newest version is live on your website'; w.textContent = 'If the app still looks old on this device, press "Clear saved copy" below. That removes the old copy stored on this phone or computer.'; }
+  else if (!bad.length) { v.className = 'big wait'; v.textContent = '⚠️ Live, but build ' + build + ' (newest is ' + EXPECT + ')'; w.textContent = 'index.html is older than the rest. Upload the newest index.html, then wait 2 minutes and check again.'; }
+  else { v.className = 'big bad'; v.textContent = '❌ ' + bad.length + ' file(s) are missing or old on your website'; w.textContent = 'See the red rows below. Upload those files to GitHub (keep the same folder names), wait about 2 minutes for GitHub Pages to publish, then reload this page.'; }
+});
+var dev = document.getElementById('dev');
+function d(a, b) { dev.insertAdjacentHTML('beforeend', '<div class="row"><b>' + a + '<small>' + b + '</small></b></div>'); }
+d('Browser', navigator.userAgent.slice(0, 120));
+if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function (r) { d('Saved app copies (service workers)', r.length ? r.length + ' active' : 'none'); });
+if (window.caches) caches.keys().then(function (k) { d('Saved file stores', k.length ? k.join(', ') : 'none'); });
+document.getElementById('fix').onclick = function () {
+  var go = function () { location.href = 'index.html?r=' + Date.now(); };
+  Promise.all([navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : 0, window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0]).then(go, go);
+};
+</script></main></body></html>
